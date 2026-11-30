@@ -3,7 +3,7 @@
 #include <WiFi.h>
 #include <esp_wifi.h>
 #include "config.h"
-#if __has_include(<ESPmDNS.h>)
+#if __has_include(<ESPmDNS.h>) && !defined(VOTOL_P4C5)  // P4 build: library not linked
 #include <ESPmDNS.h>
 #define VOTOL_MDNS 1
 #endif
