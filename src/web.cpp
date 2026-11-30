@@ -7,6 +7,10 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WebServer.h>
+#if !defined(VOTOL_P4C5)  // P4 build: library not linked
+#include <DNSServer.h>
+#define VOTOL_CAPTIVE 1
+#endif
 #include <Update.h>
 #include "config.h"
 #include "logger.h"
@@ -16,6 +20,13 @@
 
 namespace web {
 static WebServer srv(80);
+// Hotspot "sign-in page": every name a phone looks up on the hotspot answers with the board,
+// so the phone opens the dashboard by itself after joining VOTOL-XXXX (like hotel Wi-Fi),
+// and any address typed (votol.net, a wrong IP...) lands on it too.
+#ifdef VOTOL_CAPTIVE
+static DNSServer dns;
+#endif
+static bool dnsOn = false;
 static bool on = false;
 static ApiFn apiFn;
 static TimeFn setTime;
@@ -96,8 +107,22 @@ void begin(ApiFn api, TimeFn time) {
   setTime = time;
   srv.on("/", sendPage);
   srv.onNotFound([] {
-    if (srv.uri().startsWith("/api/")) apiRoute();
-    else sendPage();
+    if (srv.uri().startsWith("/api/")) { apiRoute(); return; }
+    // a phone's "is there internet?" check (captive.apple.com, connectivitycheck.gstatic.com,
+    // msftconnecttest.com ...) or any other site: send it to the dashboard -> sign-in popup
+    String h = srv.hostHeader();
+    int c = h.indexOf(':');
+    if (c >= 0) h = h.substring(0, c);
+    IPAddress me = srv.client().localIP();
+    bool mine = !h.length() || h == me.toString() || h == WiFi.softAPIP().toString() || h == WiFi.localIP().toString() ||
+                h.equalsIgnoreCase(String(net::host()) + ".local");
+    if (!mine) {
+      srv.sendHeader("Location", "http://" + me.toString() + "/", true);
+      srv.sendHeader("Cache-Control", "no-cache");
+      srv.send(302, "text/plain", "");
+      return;
+    }
+    sendPage();
   });
   srv.on("/api/time", [] {
     if (setTime) setTime(strtoull(srv.arg("t").c_str(), nullptr, 10), srv.arg("tz").toInt());
@@ -161,6 +186,20 @@ void enable(bool en) {
     srvStarted = true;
   }
 }
-void loop() { if (srvStarted) srv.handleClient(); }
+void loop() {
+  if (!srvStarted) return;
+#ifdef VOTOL_CAPTIVE
+  bool ap = on && net::hotspotOn();
+  if (ap && !dnsOn) {
+    dns.setErrorReplyCode(DNSReplyCode::NoError);
+    dnsOn = dns.start(53, "*", WiFi.softAPIP());
+  } else if (!ap && dnsOn) {
+    dns.stop();
+    dnsOn = false;
+  }
+  if (dnsOn) dns.processNextRequest();
+#endif
+  srv.handleClient();
+}
 const char *ssid() { return on ? ssidBuf : "off"; }
 }  // namespace web

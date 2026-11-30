@@ -101,7 +101,7 @@ void hotspot(bool on) {
     snprintf(apName, sizeof apName, "VOTOL-%02X%02X", mac[4], mac[5]);
     // start on the home Wi-Fi's channel from last time: when the internet Wi-Fi joins, the radio
     // (and the hotspot) move to its channel, which drops a phone on the hotspot - same channel, no drop
-    WiFi.softAP(apName, AP_PASSWORD, homeCh, 0, 4);
+    WiFi.softAP(apName, AP_PASSWORD, homeCh, 0, 8);  // up to 8 phones (was 4)
     WiFi.setTxPower(WIFI_POWER_19_5dBm);
   } else {
     WiFi.softAPdisconnect(true);
