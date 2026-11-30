@@ -1,6 +1,7 @@
 // PC build of the real screen code (src/ui.cpp). Prints every drawing call;
 // tools/render_screens.py replays them into PNGs with the board's own fonts.
 //   g++ -std=c++17 -Iinclude -o sim tools/sim/sim_main.cpp src/ui.cpp src/fonts_vlw.cpp && ./sim > screens.txt
+#include "config.h"
 #include "ui.h"
 #include "vlw_metrics.h"
 #include <cstdio>
@@ -236,6 +237,7 @@ int main(int argc, char **argv) {
     shot("00b_boot_crash_note");
     s.bootNote[0] = s.bootWhy[0] = s.bootWhere[0] = 0;
   }
+#ifndef VOTOL_NO_BMS
   {  // ---- smart BMS over Bluetooth
     live(0); s.cloudCfg = true; s.cloudOk = true;
     BmsUi &b = s.bms;
@@ -288,5 +290,6 @@ int main(int argc, char **argv) {
     ui::menuOpen = true; shot("70_menu_bms");
     b.live.alarms = bms::A_CELL_OV; shot("71_menu_bms_alarm"); b.live.alarms = 0; ui::menuOpen = false;
   }
+#endif
   return 0;
 }

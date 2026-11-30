@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-echo VOTOL Monitor - install on ESP32-3248S035 (CYD 3.5 inch) - since 1.9.0 a full install is needed once
+echo VOTOL Monitor - install on ESP32-3248S035 (CYD 3.5 inch)
 echo This ERASES the board (settings, logs).
 py -3.11 --version
 if errorlevel 1 goto nopy

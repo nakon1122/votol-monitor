@@ -872,6 +872,7 @@ static void cloudPayload(String &o, int &rpm, bool &moving) {
   for (int i = 0; i < net::count(); i++) { if (i) o += ","; jstr(o, net::saved(i).ssid); }
   o += "],\"hotspot\":"; jstr(o, net::apSsid());
   o += ",\"ip\":"; jstr(o, net::ip());
+  o += ",\"host\":"; jstr(o, net::host());
   {  // firmware update status, so a failed install from the cloud page shows why
     const ota::Status &os = ota::status();
     o += ",\"ota_state\":" + String(os.state) + ",\"ota_progress\":" + String(os.progress) + ",\"ota_msg\":"; jstr(o, os.msg);
@@ -1004,6 +1005,7 @@ static String wifiJson() {
   String o = "{\"saved\":" + net::listJson() + ",\"online\":" + String(net::online() ? "true" : "false");
   o += ",\"ssid\":"; jstr(o, net::ssid());
   o += ",\"ip\":"; jstr(o, net::ip());
+  o += ",\"host\":"; jstr(o, net::host());
   o += ",\"rssi\":" + String(net::rssi()) + ",\"channel\":" + String(net::channel());
   o += ",\"hotspot\":"; jstr(o, net::apSsid());
   o += ",\"clients\":" + String(net::apClients()) + ",\"scanBusy\":" + String(net::scanBusy() ? "true" : "false");

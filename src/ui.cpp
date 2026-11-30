@@ -1,5 +1,6 @@
 // VOTOL Monitor screens. Pure drawing code (no Arduino): compiled for the
 // board and, unchanged, for the PC preview renderer (tools/sim/sim_main.cpp).
+#include "config.h"
 #include "ui.h"
 #include "vlw_metrics.h"
 #include "i18n.h"
@@ -459,15 +460,25 @@ static void dashC(Gfx &g, const UiState &s, const Settings &c, bool full) {
 // ============================================================ MENU ========
 static const char *const MENU[6] = {"STYLE", "DRAG", "LOG", "TUNE", "BMS", "SETUP"};
 static int changedCount(const UiState &s);
+#ifdef VOTOL_NO_BMS  // menu items shown (index into MENU)
+static const int MENU_ID[] = {0, 1, 2, 3, 5};
+#else
+static const int MENU_ID[] = {0, 1, 2, 3, 4, 5};
 static void icBatt(Gfx &g, int cx, int cy, uint32_t c, uint32_t bg, float f);
-static Btn menuBtn(int i) { return {6 + i * 79, 262, 73, 52}; }
+#endif
+static const int MENU_N = sizeof MENU_ID / sizeof MENU_ID[0];
+static Btn menuBtn(int k) {
+  int w = (468 - (MENU_N - 1) * 6) / MENU_N;
+  return {6 + k * (w + 6), 262, w, 52};
+}
 static void drawMenu(Gfx &g, const UiState &s, const Settings &c) {
   g.fillRect(0, 252, 480, 68, 0x080C11);
   g.fillRect(0, 252, 480, 2, 0x1A2430);
   g.fillRoundRect(216, 255, 48, 3, 1, LINE);  // grab handle
   static const uint32_t IC[6] = {BLUE, YELLOW, GREEN, 0xFF8A3D, 0x3DDC97, SUB};
-  for (int i = 0; i < 6; i++) {
-    Btn b = menuBtn(i);
+  for (int k = 0; k < MENU_N; k++) {
+    int i = MENU_ID[k];
+    Btn b = menuBtn(k);
     g.fillRoundRect(b.x, b.y, b.w, b.h, 10, 0x121A23);
     g.drawRoundRect(b.x, b.y, b.w, b.h, 10, 0x1E2A36);
     int cx = b.x + b.w / 2, cy = b.y + 16;
@@ -476,7 +487,9 @@ static void drawMenu(Gfx &g, const UiState &s, const Settings &c) {
     case 1: icFlag(g, cx, cy, IC[i]); break;
     case 2: icBars(g, cx, cy, IC[i]); break;
     case 3: icSliders(g, cx, cy, IC[i]); break;
+#ifndef VOTOL_NO_BMS
     case 4: icBatt(g, cx, cy, IC[i], 0x121A23, s.bms.have ? s.bms.live.soc / 100 : 0.6f); break;
+#endif
     default: icGear(g, cx, cy, IC[i], 0x121A23); break;
     }
     g.text(cx, b.y + 44, i == 0 ? DASH_NAME[c.dash] + 2 : MENU[i], i == 0 ? F10 : F11B, i == 0 ? BLUE : TEXT, AL_C);
@@ -1384,7 +1397,9 @@ static bool wifiTouch(int x, int y, const UiState &s, UiActions &a) {
   return false;
 }
 
+#ifndef VOTOL_NO_BMS
 #include "ui_bms.inc"
+#endif
 
 // ============================================================ dispatch ====
 void go(Page p) { page = p; menuOpen = false; }
@@ -1585,11 +1600,13 @@ void draw(Gfx &g, const UiState &s, const Settings &c) {
   case PG_WIFI: wifiPage(g, s); break;
   case PG_KEYB: kbPage(g); break;
   case PG_PAIR: pairPage(g, s); pairDrawAt = nowMs; break;
+#ifndef VOTOL_NO_BMS
   case PG_BMS: bmsPage(g, s); break;
   case PG_BMS_CELLS: cellsPage(g, s); break;
   case PG_BMS_SET: bmsSetPage(g, s); break;
   case PG_BMS_CONFIRM: bmsConfirmPage(g, s); break;
   case PG_BMS_FIND: findPage(g, s); break;
+#endif
   default: break;
   }
 }
@@ -1606,11 +1623,13 @@ void update(Gfx &g, const UiState &s, const Settings &c) {
     pairDrawAt = nowMs;
     g.boxed(0, 32, 480, 248, BG, [&] { pairBody(g, s); });
     if (nowMs - btnAt > 1000) { btnAt = nowMs; g.boxed(0, 280, 480, 40, BG, [&] { pairButtons(g, s); }); }
+#ifndef VOTOL_NO_BMS
   } else if ((page == PG_BMS || page == PG_BMS_CELLS || page == PG_BMS_FIND) && nowMs - bmsDrawAt > 500) {
     bmsDrawAt = nowMs;
     if (page == PG_BMS) g.boxed(0, 32, 480, 248, BG, [&] { if (!s.bms.have) bmsEmpty(g, s); else bmsBody(g, s); });
     else if (page == PG_BMS_CELLS) g.boxed(0, 32, 480, 248, BG, [&] { cellsBody(g, s); });
     else g.boxed(0, 32, 480, 248, BG, [&] { findBody(g, s); });
+#endif
   } else if (page == PG_WIFI && nowMs - wifiDrawAt > 1000) {
     wifiDrawAt = nowMs;
     g.boxed(0, 34, 480, 244, BG, [&] { wifiStatus(g, s); wifiList(g, s); });
@@ -1630,8 +1649,9 @@ bool touch(int x, int y, UiState &s, Settings &c, UiActions &a) {
     if (!menuOpen) { menuOpen = true; menuAt = nowMs; return true; }
     if (y < 256) { menuOpen = false; return true; }
     menuAt = nowMs;
-    for (int i = 0; i < 6; i++)
-      if (hit(menuBtn(i), x, y)) {
+    for (int k = 0; k < MENU_N; k++)
+      if (hit(menuBtn(k), x, y)) {
+        int i = MENU_ID[k];
         if (i == 0) { c.dash = (c.dash + 1) % 3; a.settingsChanged = true; return true; }
         go(i == 1 ? PG_DRAG : i == 2 ? PG_LOG : i == 3 ? PG_TUNE : i == 4 ? PG_BMS : PG_SETUP);
         if (i == 3 && !s.params.complete() && !s.busy) a.readParams = true;
@@ -1766,7 +1786,9 @@ bool touch(int x, int y, UiState &s, Settings &c, UiActions &a) {
   case PG_WIFI: return wifiTouch(x, y, s, a);
   case PG_PAIR: return pairTouch(x, y, s, a);
   case PG_KEYB: return kbTouch(x, y, a);
+#ifndef VOTOL_NO_BMS
   case PG_BMS: case PG_BMS_CELLS: case PG_BMS_SET: case PG_BMS_CONFIRM: case PG_BMS_FIND: return bmsTouch(x, y, s, a);
+#endif
   case PG_INFO:
     if (hit(IB_CHECK, x, y)) { if (s.netConnected) a.checkUpdate = true; return true; }
     if (hit(IB_INSTALL, x, y)) { if (s.updAvailable) a.installUpdate = true; return true; }

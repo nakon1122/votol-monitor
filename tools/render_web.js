@@ -28,7 +28,7 @@ const params = {
     F(6, 'Sport', 'Sport current limit', 'A', 0, 45, 30, 1), F(9, 'Sport', 'Speed ratio', '%', 0, 60, 40, 1), F(10, 'Sport', 'Soft-start grade', '', 0, 16, 16, 1),
     { ...F(26, 'Motor', 'Pole pairs', '', 0, 4, 4, 1), adv: true }, F(28, 'Motor', 'Reverse speed limit', '%', 0, 30, 30, 1)],
 };
-const settings = { dash: 0, speedSrc: 2, logRate: 0, cells: 20, cellEmptyMv: 3000, cellFullMv: 4150, maxKmh: 120, maxAmp: 200, backlight: 4, wifi: 1, tzHours: 7, rollout: 0, gpsRate: 1, tyreW: 130, tyreA: 70, tyreR: 17, wheelCorr: 0, ratioX100: 100, maxG10: 16, advanced: 0, circMm: 1928, kmhAt1000: 115.7, headless: false };
+const settings = { dash: 0, speedSrc: 2, logRate: 0, cells: 20, cellEmptyMv: 3000, cellFullMv: 4150, maxKmh: 120, maxAmp: 200, backlight: 4, wifi: 1, tzHours: 7, rollout: 0, gpsRate: 1, tyreW: 130, tyreA: 70, tyreR: 17, wheelCorr: 0, ratioX100: 100, maxG10: 16, advanced: 0, cloudTune: 0, circMm: 1928, kmhAt1000: 115.7, headless: false };
 let SET = settings;
 settings.dragTarget = 1;
 // trace of a run for /dl?f=/tr/<rid>.bin (20-byte records, as the board writes them)
@@ -67,7 +67,7 @@ async function shot(page, name, liveObj, setup) {
     if (u.pathname === '/api/lists') return json(lists);
     if (u.pathname === '/api/params') return json(params);
     if (u.pathname === '/api/settings') return json(SET);
-    if (u.pathname === '/api/wifi/list') return json({ online: true, ssid: 'Home-WiFi', ip: '192.168.1.57', rssi: -58, scanBusy: false, scan: [{ s: 'Home-WiFi', r: -58 }, { s: 'Phone-Hotspot', r: -66 }, { s: 'Shop-2.4G', r: -77 }], saved: [{ s: 'Home-WiFi', on: true }, { s: 'Phone-Hotspot', on: false }, { s: 'Shop-2.4G', on: false }], hotspotClients: 1 });
+    if (u.pathname === '/api/wifi/list') return json({ online: true, ssid: 'Home-WiFi', ip: '192.168.1.57', host: 'votol-4e73', rssi: -58, scanBusy: false, scan: [{ s: 'Home-WiFi', r: -58 }, { s: 'Phone-Hotspot', r: -66 }, { s: 'Shop-2.4G', r: -77 }], saved: [{ s: 'Home-WiFi', on: true }, { s: 'Phone-Hotspot', on: false }, { s: 'Shop-2.4G', on: false }], hotspotClients: 1 });
     if (u.pathname === '/api/cloud') return json({ cloud: { online: true, configured: true, http: 201 }, ble: 'locked', bleLeft: 0, bleOn: true });
     if (u.pathname === '/api/ota') return json({ version: '1.8.0', netOn: true, ssid: 'Home-WiFi', connected: true, ip: '192.168.1.57', available: false, latest: '1.8.0', state: 0, progress: 0, msg: 'Up to date (1.8.0)', rolledBack: false });
     if (u.pathname === '/api/profile') return json({ p: [{ have: true, v: [40, 300, 16] }, { have: true, v: [18, 150, 10] }], names: ['Rate of rise', 'Start torque', 'Soft-start grade'], now: [40, 300, 16], have: true });

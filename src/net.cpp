@@ -3,6 +3,10 @@
 #include <WiFi.h>
 #include <esp_wifi.h>
 #include "config.h"
+#if __has_include(<ESPmDNS.h>)
+#include <ESPmDNS.h>
+#define VOTOL_MDNS 1
+#endif
 
 namespace net {
 static Saved nets[MAX_NETS];
@@ -17,7 +21,10 @@ static uint32_t lastTry = 0, tryStart = 0;
 static bool wasOnline = false;
 static char curSsid[33] = "", curIp[16] = "";
 static int curRssi = 0, curCh = 0;
-static uint32_t drops = 0;        // internet Wi-Fi losses since boot (sent to the cloud page)
+static uint32_t drops = 0;
+static uint8_t homeCh = 1;        // channel of the internet Wi-Fi last time: the hotspot starts there
+static char hostName[24] = "";    // votol-xxxx: http://votol-xxxx.local on the home Wi-Fi
+static bool mdnsOn = false;        // internet Wi-Fi losses since boot (sent to the cloud page)
 static const uint32_t RETRY_MS = 10000, TRY_MS = 15000;
 
 static void persist() {
@@ -52,6 +59,8 @@ static void load() {
     strlcpy(nets[n].pass, pw.c_str(), sizeof nets[n].pass);
     n++;
   }
+  homeCh = p.getUChar("ch", 1);
+  if (homeCh < 1 || homeCh > 13) homeCh = 1;
   String old = p.getString("ssid", "");  // v1.3.0 / v1.6.x single network
   String oldp = p.getString("pass", "");
   p.end();
@@ -90,14 +99,31 @@ void hotspot(bool on) {
     uint8_t mac[6];
     WiFi.macAddress(mac);
     snprintf(apName, sizeof apName, "VOTOL-%02X%02X", mac[4], mac[5]);
-    // channel 1 at first; once the internet Wi-Fi joins, the radio (and the hotspot) follow its channel
-    WiFi.softAP(apName, AP_PASSWORD, 1, 0, 4);
+    // start on the home Wi-Fi's channel from last time: when the internet Wi-Fi joins, the radio
+    // (and the hotspot) move to its channel, which drops a phone on the hotspot - same channel, no drop
+    WiFi.softAP(apName, AP_PASSWORD, homeCh, 0, 4);
     WiFi.setTxPower(WIFI_POWER_19_5dBm);
   } else {
     WiFi.softAPdisconnect(true);
   }
 }
 
+static void makeHost() {
+  if (hostName[0]) return;
+  uint8_t mac[6];
+  WiFi.macAddress(mac);
+  snprintf(hostName, sizeof hostName, "votol-%02x%02x", mac[4], mac[5]);  // same 4 letters as the hotspot VOTOL-XXXX
+}
+static void startMdns() {
+#ifdef VOTOL_MDNS
+  if (mdnsOn) return;
+  makeHost();
+  if (MDNS.begin(hostName)) {
+    MDNS.addService("http", "tcp", 80);
+    mdnsOn = true;
+  }
+#endif
+}
 static void startTry(int i) {
   if (disabled) return;
   if (i < 0 || i >= n) return;
@@ -135,6 +161,15 @@ void loop() {
       if (!btOn) WiFi.setSleep(false);
       strlcpy(curSsid, WiFi.SSID().c_str(), sizeof curSsid);
       strlcpy(curIp, WiFi.localIP().toString().c_str(), sizeof curIp);
+      startMdns();  // http://votol-xxxx.local on the home Wi-Fi
+      uint8_t ch = (uint8_t)WiFi.channel();
+      if (ch >= 1 && ch <= 13 && ch != homeCh) {  // remember the channel for the hotspot next start
+        homeCh = ch;
+        Preferences p;
+        p.begin("votol-net", false);
+        p.putUChar("ch", ch);
+        p.end();
+      }
       // remember the network that worked: tried first next time
       for (int i = 1; i < n; i++) if (!strcmp(nets[i].ssid, curSsid)) {
         Saved s = nets[i];
@@ -155,9 +190,9 @@ void loop() {
       lastTry = now;
     }
     // keep the cloud link up: retry every 10 s; with a phone on the module's hotspot every
-    // 30 s (a connect attempt scans the channels and briefly stalls that phone) - v1.8.3,
-    // was 5 minutes, which left the board off the cloud for long stretches
-    if (n && tryIdx < 0 && !scanRun && now - lastTry > RETRY_MS && (apClients() == 0 || now - lastTry > 30000)) {
+    // 90 s (a connect attempt scans every channel and stalls that phone for a few seconds,
+    // so the dashboard on 192.168.4.1 kept freezing) - 1.9.1, was 30 s
+    if (n && tryIdx < 0 && !scanRun && now - lastTry > RETRY_MS && (apClients() == 0 || now - lastTry > 90000)) {
       static int next = 0;
       startTry(next % n);
       next++;
@@ -169,6 +204,7 @@ void loop() {
 bool hotspotOn() { return apOn; }
 uint32_t dropCount() { return drops; }
 const char *apSsid() { return apOn ? apName : "off"; }
+const char *host() { if (disabled) return ""; makeHost(); return hostName; }
 int apClients() { return apOn && !disabled ? WiFi.softAPgetStationNum() : 0; }
 int count() { return n; }
 const Saved &saved(int i) { return nets[i]; }

@@ -4,7 +4,8 @@
 #include <Arduino.h>
 #include <string.h>
 
-#ifndef VOTOL_NO_BLE
+#include "config.h"
+#if !defined(VOTOL_NO_BLE) && !defined(VOTOL_NO_BMS)
 #include <NimBLEDevice.h>
 #include <Preferences.h>
 #include "bms_engine.h"
@@ -405,7 +406,7 @@ void connect(const bms::Found &) {}
 void forget() {}
 void readSettings() {}
 const char *write(const int *, const float *, int, const char *) { return "this board has no Bluetooth"; }
-bool poll(BmsUi &ui) { ui.link = bms::L_NOBLE; ui.have = false; return false; }
+bool poll(BmsUi &ui) { ui.link = bms::L_NOBLE; ui.have = false; return false; }  // no BMS: nothing goes to the cloud
 bool takeWrite(WriteResult &) { return false; }
 bool busy() { return false; }
 unsigned stackFree() { return 0; }

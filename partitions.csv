@@ -1,6 +1,7 @@
 # Name,   Type, SubType, Offset,   Size
-# CYD 3.5" since v1.9.0: Bluetooth (smart BMS) needs more room than two update
-# slots leave on 4 MB, so one big app and USB updates only (votol.battlab.net).
+# v1.3.0: bigger app slots (Thai fonts) -> one USB install needed when coming from v1.2.x
 nvs,      data, nvs,     0x9000,   0x5000
-factory,  app,  factory, 0x10000,  0x3A0000
-spiffs,   data, spiffs,  0x3B0000, 0x50000
+otadata,  data, ota,     0xe000,   0x2000
+app0,     app,  ota_0,   0x10000,  0x1E0000
+app1,     app,  ota_1,   0x1F0000, 0x1E0000
+spiffs,   data, spiffs,  0x3D0000, 0x30000
