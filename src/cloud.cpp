@@ -150,6 +150,17 @@ static void task(void *) {
     payloadFn(payload, rpm, moving);
     if (!moving && millis() - last < 1000) continue;  // 2 per second while riding, 1 per second parked
     last = millis();
+    if (payload.length() > 1 && payload[0] == '{') {  // hardware id: one module = one account on the cloud
+      static String hw;
+      if (!hw.length()) {
+        uint64_t m = ESP.getEfuseMac();
+        char b[18];
+        snprintf(b, sizeof b, "%02X:%02X:%02X:%02X:%02X:%02X", unsigned(m & 0xff), unsigned(m >> 8 & 0xff), unsigned(m >> 16 & 0xff),
+                 unsigned(m >> 24 & 0xff), unsigned(m >> 32 & 0xff), unsigned(m >> 40 & 0xff));
+        hw = b;
+      }
+      payload = "{\"hwid\":\"" + hw + "\"" + (payload.length() > 2 ? "," : "") + payload.substring(1);
+    }
     String body;
     body.reserve(payload.length() + 48);
     body = "{\"type\":\"telemetry\",\"rpm\":" + String(rpm) + ",\"payload\":" + payload + "}";
@@ -158,6 +169,7 @@ static void task(void *) {
     httpCode = code;
     if (code == 200 || code == 201) { okAt = millis(); if (ackFn && ackFn()) last = millis() - 1000; runCommands(reply); }
     else if (code == 401) vTaskDelay(pdMS_TO_TICKS(10000));  // token removed on the web: slow down
+    else if (code == 409) vTaskDelay(pdMS_TO_TICKS(30000));  // this module belongs to another account: slow down
     else vTaskDelay(pdMS_TO_TICKS(2000));
   }
 }
