@@ -19,40 +19,33 @@ BOARDS = [
 ]
 NAMES = {"default_reset": "Standard reset", "usb_reset": "USB reset"}
 
-FINDPY = r"""rem ---- Python: any Python 3 on this PC; none -> install Python 3.11 by itself (winget, no admin)
+FINDPY = r"""rem ---- Python: a Python 3 that really runs (a test print), else install Python 3.11 (winget, no admin)
 set "PYEXE="
 set "PYARG="
 set "PYHOME=%LOCALAPPDATA%\Programs\Python\Python311\python.exe"
-py -3.11 --version >nul 2>&1
-if errorlevel 1 goto py2
-set "PYEXE=py"
-set "PYARG=-3.11"
-goto havepy
-:py2
-py -3 --version >nul 2>&1
-if errorlevel 1 goto py3
-set "PYEXE=py"
-set "PYARG=-3"
-goto havepy
-:py3
-python --version >nul 2>&1
-if errorlevel 1 goto py4
-set "PYEXE=python"
-goto havepy
-:py4
-if exist "%PYHOME%" goto pyhome
+call :trypy py -3.11 && goto havepy
+call :trypy py -3 && goto havepy
+call :trypy python && goto havepy
+call :trypy "%PYHOME%" && goto havepy
+for /d %%d in ("%LOCALAPPDATA%\Programs\Python\Python3*") do call :trypy "%%d\python.exe" && goto havepy
 echo.
-echo Python is not on this computer. Installing Python 3.11 now (one time, 1-3 minutes)...
+echo Python is not working on this computer. Installing Python 3.11 now (one time, 1-3 minutes)...
 winget --version >nul 2>&1
 if errorlevel 1 goto nopy
-winget install -e --id Python.Python.3.11 --scope user --silent --accept-package-agreements --accept-source-agreements
-if not exist "%PYHOME%" goto nopy
-:pyhome
-set "PYEXE=%PYHOME%"
+winget install -e --id Python.Python.3.11 --scope user --silent --force --accept-package-agreements --accept-source-agreements
+call :trypy "%PYHOME%" && goto havepy
+goto nopy
+:trypy
+set "PYTEST="
+for /f "delims=" %%v in ('call "%~1" %~2 -c "print(4242)" 2^>nul') do set "PYTEST=%%v"
+if not "%PYTEST%"=="4242" exit /b 1
+set "PYEXE=%~1"
+set "PYARG=%~2"
+exit /b 0
 :havepy
-"%PYEXE%" %PYARG% --version
+echo Python: %PYEXE% %PYARG%
 "%PYEXE%" %PYARG% -m pip install -q --disable-pip-version-check "esptool>=4.8.1,<5"
-if errorlevel 1 goto failed
+if errorlevel 1 goto nopip
 """
 
 TEMPLATE = r"""@echo off
@@ -60,25 +53,7 @@ setlocal
 cd /d "%~dp0"
 echo VOTOL Monitor{ed} - install on {title}
 echo This ERASES the board (settings, logs).
-rem ---- Python: any Python 3 on this PC; none -> install Python 3.11 by itself (winget, no admin)
-set "PYEXE=" & set "PYARG="
-py -3.11 --version >nul 2>&1 && (set "PYEXE=py" & set "PYARG=-3.11")
-if not defined PYEXE py -3 --version >nul 2>&1 && (set "PYEXE=py" & set "PYARG=-3")
-if not defined PYEXE python --version >nul 2>&1 && set "PYEXE=python"
-if not defined PYEXE if exist "%LOCALAPPDATA%\Programs\Python\Python311\python.exe" set "PYEXE=%LOCALAPPDATA%\Programs\Python\Python311\python.exe"
-if defined PYEXE goto havepy
-echo.
-echo Python is not on this computer. Installing Python 3.11 now (one time, 1-3 minutes)...
-winget --version >nul 2>&1
-if errorlevel 1 goto nopy
-winget install -e --id Python.Python.3.11 --scope user --silent --accept-package-agreements --accept-source-agreements
-if exist "%LOCALAPPDATA%\Programs\Python\Python311\python.exe" set "PYEXE=%LOCALAPPDATA%\Programs\Python\Python311\python.exe"
-if not defined PYEXE goto nopy
-:havepy
-"%PYEXE%" %PYARG% --version
-"%PYEXE%" %PYARG% -m pip install -q --disable-pip-version-check "esptool>=4.8.1,<5"
-if errorlevel 1 goto failed
-if not exist "{bin}" goto nofile
+{findpy}if not exist "{bin}" goto nofile
 if not exist "tools\find_port.py" goto manual
 
 rem ---- find the board's COM port by itself
@@ -144,6 +119,10 @@ exit /b 1
 echo {bin} not found next to this file.
 pause
 exit /b 1
+:nopip
+echo Could not install esptool with pip: the computer needs internet for this step.
+pause
+exit /b 1
 :failed
 echo FAILED. Close Arduino IDE / serial monitors / browser flasher tabs and try another USB cable or port.
 pause
@@ -168,6 +147,10 @@ exit /b 0
 echo Python is not installed: run one of the FLASH_*.bat files first (it installs Python).
 pause
 exit /b 1
+:nopip
+echo Could not install the tools with pip: the computer needs internet for this step.
+pause
+exit /b 1
 :failed
 pause
 exit /b 1
@@ -186,7 +169,7 @@ def main(argv):
         if key not in only:
             continue
         tag = key + ("_RS485" if rs else "")
-        text = TEMPLATE.format(ed=" RS485 (EM-260+)" if rs else "", title=title, chip=chip,
+        text = TEMPLATE.format(findpy=FINDPY, ed=" RS485 (EM-260+)" if rs else "", title=title, chip=chip,
                                bin="firmware\\VOTOL_%s_INSTALL.bin" % tag, r1=r1, r2=r2,
                                n1=NAMES[r1], n2=NAMES[r2], success=ok)
         text.encode("ascii")
