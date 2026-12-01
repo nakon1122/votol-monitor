@@ -254,6 +254,118 @@ int loadTrips(TripRow *rows, int max) {
   }
   return n;
 }
+// ---- web lists and deleting rows
+static String jsonStr(const String &v) {
+  String o = "\"";
+  for (unsigned i = 0; i < v.length(); i++) { char c = v[i]; if (c == '"' || c == '\\') o += '\\'; if ((uint8_t)c >= 32) o += c; }
+  return o + "\"";
+}
+String tripsJson(int max) {
+  if (max > 60) max = 60;
+  String *l = new String[max], f[9];
+  int n = tail("/trips.csv", l, max, 8000);
+  String o = "[";
+  for (int i = 0; i < n; i++) {
+    fields(l[i], f, 9);
+    char b[200];
+    snprintf(b, sizeof b, "%s{\"id\":%ld,\"when\":%s,\"km\":%.2f,\"max\":%.1f,\"avg\":%.1f,\"maxA\":%.0f,\"wh\":%.0f,\"whkm\":%.1f,\"secs\":%ld}",
+             i ? "," : "", f[0].toInt(), jsonStr(f[1]).c_str(), f[2].toFloat(), f[3].toFloat(), f[4].toFloat(), f[5].toFloat(),
+             f[6].toFloat(), f[7].toFloat(), f[8].toInt());
+    o += b;
+  }
+  delete[] l;
+  return o + "]";
+}
+String faultsJson(int max) {
+  if (max > 60) max = 60;
+  String *l = new String[max * 3], f[11];
+  int n = tail("/faults.csv", l, max * 3, 20000), k = 0;
+  String o = "[";
+  for (int i = 0; i < n && k < max; i++) {
+    fields(l[i], f, 11);
+    if (f[2] == "PRE") continue;
+    char nm[80], b[320];
+    votol::faultText(strtoul(f[3].c_str(), nullptr, 16), nm, sizeof nm);
+    snprintf(b, sizeof b, "%s{\"t\":%s,\"e\":%s,\"trip\":%ld,\"name\":%s,\"kmh\":%.0f,\"amp\":%.0f,\"volt\":%.1f}", k ? "," : "",
+             jsonStr(f[0]).c_str(), jsonStr(f[2]).c_str(), f[1].toInt(), jsonStr(nm).c_str(), f[5].toFloat(), f[7].toFloat(),
+             f[8].toFloat());
+    o += b;
+    k++;
+  }
+  delete[] l;
+  return o + "]";
+}
+// Copy a CSV line by line to a temp file, leaving out the lines drop() picks; then swap.
+// pre: lines starting a group that belongs to the next kept/dropped line (fault PRE rows).
+template <typename D> static bool rewrite(const char *path, D drop, bool groupPre) {
+  flush();
+  File in = F->open(path, FILE_READ);
+  if (!in) return false;
+  String tmp = String(path) + ".tmp";
+  File out = F->open(tmp, FILE_WRITE);
+  if (!out) { in.close(); return false; }
+  bool hit = false;
+  String pre;   // PRE rows waiting for their SET row
+  char buf[256];
+  while (in.available()) {
+    size_t n = in.readBytesUntil('\n', buf, sizeof buf - 1);
+    buf[n] = 0;
+    if (!n) continue;
+    String ln(buf);
+    if (groupPre && ln.indexOf(",PRE,") > 0) { pre += ln; pre += '\n'; continue; }
+    bool d = !hit && drop(ln);
+    if (d) { hit = true; pre = ""; continue; }
+    if (pre.length()) { out.print(pre); pre = ""; }
+    out.print(ln); out.print('\n');
+  }
+  if (pre.length()) out.print(pre);
+  in.close(); out.close();
+  if (!hit) { F->remove(tmp); return false; }
+  F->remove(path);
+  F->rename(tmp, path);
+  return true;
+}
+static void removeTripFiles(uint16_t id) {
+  char a[32];
+  snprintf(a, sizeof a, "/log/T%04u_detail.csv", id); F->remove(a);
+  snprintf(a, sizeof a, "/log/T%04u_sec.csv", id); F->remove(a);
+}
+bool delTrip(uint16_t id, uint16_t openId) {
+  String key = String(id) + ",";
+  bool ok = rewrite("/trips.csv", [&](const String &l) { return l.startsWith(key); }, false);
+  if (id != openId) removeTripFiles(id);
+  return ok;
+}
+void clearTrips(uint16_t keepId) {
+  flush();
+  F->remove("/trips.csv");
+  File d = F->open("/log");
+  if (!d) return;
+  d.close();
+  char keep[8]; snprintf(keep, sizeof keep, "T%04u_", keepId);
+  for (int round = 0; round < 20; round++) {   // 32 names per round: little RAM
+    String names[32]; int n = 0;
+    File dir = F->open("/log");
+    if (!dir) return;
+    for (File e = dir.openNextFile(); e && n < 32; e = dir.openNextFile()) {
+      String nm = String("/log/") + e.name();
+      e.close();
+      if (!keepId || nm.indexOf(keep) < 0) names[n++] = nm;
+    }
+    dir.close();
+    if (!n) return;
+    for (int i = 0; i < n; i++) F->remove(names[i]);
+  }
+}
+bool delFault(const char *time, const char *event) {
+  return rewrite("/faults.csv", [&](const String &l) {
+    String f[3];
+    fields(l, f, 3);
+    return f[0] == time && f[2] == event;
+  }, true);
+}
+void clearFaults() { flush(); F->remove("/faults.csv"); }
+
 int loadDrag(DragRow *rows, int max) {
   static String l[DRAG_ROWS_MAX];
   String f[15];

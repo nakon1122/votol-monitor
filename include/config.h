@@ -1,6 +1,6 @@
 // Board wiring for the ESP32-3248S035 ("CYD 3.5", ST7796 + XPT2046).
 #pragma once
-#define VOTOL_FW "1.9.3"
+#define VOTOL_FW "1.9.4"
 // Smart BMS over Bluetooth is left out of the builds since 1.9.1 (the radio sharing made
 // Wi-Fi unstable); the code stays in the project (bms*.h/.cpp, ui_bms.inc) for later.
 #define VOTOL_NO_BMS 1

@@ -9,7 +9,7 @@ const live = (o = {}) => Object.assign({
   linked: true, speedOk: true, kmh: 62.4, rpm: 539, volt: 78.4, amp: 48.6, kw: 3.81, soc: 85, tc: 42, tm: 55, gear: 'H',
   status: 'RUN', faults: 0, fault: 'None', hz: 10.2, baud: 9600, src: 0,
   gps: { seen: true, fix: true, ubx: true, sats: 14, hz: 25, acc: 0.3 },
-  trip: { km: 12.4, max: 98, avg: 37, maxA: 186, wh: 508, whkm: 41 }, odo: 1284, fw: 'VOTOL Monitor 1.8.0', sd: false,
+  trip: { km: 12.4, max: 98, avg: 37, maxA: 186, wh: 508, whkm: 41 }, odo: 1284, fw: 'VOTOL Monitor 1.9.4', sd: false,
   freeKB: 512, maxKmh: 120, maxAmp: 200, dash: 0,
   drag: { state: 'IDLE', el: 0, dist: 0, spd: 0, gps: false, wait: false, roll: false, n: 4, target: 1, bestN: 4, sp: [sp(0), sp(0), sp(0), sp(0), sp(0)].map(x => ({ ...x, v: 0, a: 0 })), peakA: 0, peakKw: 0, spin: false, spinCorr: false, maxSlip: 0, slipOk: false, slip: 0, hybrid: false, haveBest: true, best, bestWhen: '03 Nov 18:12' },
 }, o);
@@ -21,10 +21,12 @@ const lists = {
   runs: [],
   backups: [{ id: 4, when: '03 Nov 18:20', sum: 0xACB }, { id: 3, when: '01 Nov 09:12', sum: 0x1A684 }], graph,
 };
+const TRIPS = [44, 43, 42, 41, 40, 39].map((id, i) => ({ id, when: ['03 Dec 17:40', '03 Dec 08:05', '02 Dec 19:01', '02 Dec 12:30', '02 Dec 08:12', '01 Dec 18:30'][i], km: [18.2, 0, 22.7, 3.1, 9.4, 31][i], max: [92, 0, 98, 54, 77, 104][i], avg: [38, 0, 41, 26, 33, 45][i], maxA: 170 + i * 6, wh: 700, whkm: [38, 0, 41, 44, 39, 42][i], secs: [1720, 45, 1990, 430, 1010, 2480][i] }));
+const FAULTLOG = [{ t: '2026-12-03 18:31:09', e: 'CLEAR', trip: 44, name: 'None', kmh: 55, amp: 175, volt: 75.2 }, { t: '2026-12-03 18:31:07', e: 'SET', trip: 44, name: 'Overcurrent', kmh: 64, amp: 205, volt: 74.2 }, { t: '2026-12-02 18:02:44', e: 'SET', trip: 42, name: 'Hall fault', kmh: 46, amp: 145, volt: 76.2 }];
 const F = (i, g, n, u, d, v, o, st) => ({ i, g, n, u, d, v, o, r: Math.round(v * 10 ** d), ro: Math.round(o * 10 ** d), st, mn: 0, mx: 9999 });
 const params = {
   have: true, busy: false, when: '18:20', sum: 0xACB, msg: 'Read OK', kind: 1, stopped: true, linked: true, lastBackup: 4, fields: [
-    F(0, 'Battery', 'Overvoltage', 'V', 1, 90, 90, 1), F(1, 'Battery', 'Undervoltage', 'V', 1, 60, 60, 1), F(4, 'Battery', 'Busbar current', 'A', 0, 180, 180, 1), F(5, 'Battery', 'Phase current', 'A', 0, 450, 450, 1),
+    F(0, 'Battery', 'Overvoltage', 'V', 1, 90.5, 90, 1), F(1, 'Battery', 'Undervoltage', 'V', 1, 60, 60, 1), F(4, 'Battery', 'Busbar current', 'A', 0, 180, 180, 1), F(5, 'Battery', 'Phase current', 'A', 0, 450, 450, 1),
     F(6, 'Sport', 'Sport current limit', 'A', 0, 45, 30, 1), F(9, 'Sport', 'Speed ratio', '%', 0, 60, 40, 1), F(10, 'Sport', 'Soft-start grade', '', 0, 16, 16, 1),
     { ...F(26, 'Motor', 'Pole pairs', '', 0, 4, 4, 1), adv: true }, F(28, 'Motor', 'Reverse speed limit', '%', 0, 30, 30, 1)],
 };
@@ -65,6 +67,8 @@ async function shot(page, name, liveObj, setup) {
     if (u.pathname === '/dl' && /^\/tr\/\d+\.bin$/.test(u.searchParams.get('f') || '')) { const id = u.searchParams.get('f').slice(4, -4), T = TRACES[id];
       return T ? r.fulfill({ contentType: 'application/octet-stream', body: traceBin(+id, ...T) }) : r.fulfill({ status: 404, body: 'not found' }); }
     if (u.pathname === '/api/lists') return json(lists);
+    if (u.pathname === '/api/trips' || u.pathname === '/api/trip/del') return json(TRIPS);
+    if (u.pathname === '/api/faultlog' || u.pathname === '/api/fault/del') return json(FAULTLOG);
     if (u.pathname === '/api/params') return json(params);
     if (u.pathname === '/api/settings') return json(SET);
     if (u.pathname === '/api/wifi/list') return json({ online: true, ssid: 'Home-WiFi', ip: '192.168.1.57', host: 'votol-4e73', rssi: -58, scanBusy: false, scan: [{ s: 'Home-WiFi', r: -58 }, { s: 'Phone-Hotspot', r: -66 }, { s: 'Shop-2.4G', r: -77 }], saved: [{ s: 'Home-WiFi', on: true }, { s: 'Phone-Hotspot', on: false }, { s: 'Shop-2.4G', on: false }], hotspotClients: 1 });
@@ -86,10 +90,10 @@ async function shot(page, name, liveObj, setup) {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
   const tab = t => async p => { await p.click(`nav button[data-t="${t}"]`); await p.waitForTimeout(400); };
-  const style = s => async p => { await p.click(`#styleSeg button[data-s="${s}"]`); };
+  const style = s => async p => {};
   await shot(page, 'web_01_dash_A', live(), style(0));
-  await shot(page, 'web_02_dash_B', live({ kmh: 87, rpm: 752, amp: 132, kw: 10.1 }), style(1));
-  await shot(page, 'web_03_dash_C', live({ kmh: 105, rpm: 908, amp: 172, kw: 13.3, gear: 'S' }), style(2));
+  await shot(page, 'web_02_dash_regen', live({ kmh: 47, rpm: 405, amp: -38, kw: -2.9, gear: 'M', status: 'BRAKE' }), style(1));
+  await shot(page, 'web_03_dash_top', live({ kmh: 112, rpm: 968, amp: 186, kw: 14.1, tc: 61, tm: 78 }), style(2));
   const run = live({ kmh: 146, amp: 418, drag: { ...live().drag, state: 'RUN', rid: '412000', el: 3.06, dist: 62.0, spd: 145.9, peakA: 0, hybrid: true, slipOk: true, slip: 6, gps: true, sp: [sp(1.66, 79.2, 420), sp(0), sp(0), sp(0), sp(0)] } });
   await shot(page, 'web_04_drag_run', run, async p => { await style(0)(p); await tab('drag')(p); });
   const gpsDone = live({ linked: false, kmh: 0, src: 1, drag: { ...live().drag, state: 'DONE', rid: '412000', el: 15.81, dist: 402.3, gps: true, roll: true, sp: [sp(2.90, 39.6, 0), sp(7.36, 92.5, 0), sp(10.61, 131.2, 0), sp(15.81, 140.0, 0), sp(0)] } });
@@ -116,8 +120,6 @@ async function shot(page, name, liveObj, setup) {
   SET = { ...settings, headless: true };
   const s3 = o => live({ fw: 'VOTOL Monitor 1.7.5 (ESP32-S3)', ...o });
   await shot(page, 's3web_01_dash_A', s3(), style(0));
-  await shot(page, 's3web_02_dash_B', s3({ kmh: 87, rpm: 752, amp: 132, kw: 10.1 }), style(1));
-  await shot(page, 's3web_03_dash_C', s3({ kmh: 105, rpm: 908, amp: 172, kw: 13.3, gear: 'S' }), style(2));
   await shot(page, 's3web_04_drag_run', s3(run), async p => { await style(0)(p); await tab('drag')(p); });
   await shot(page, 's3web_05_drag_result', s3(spinDone), tab('drag'));
   await shot(page, 's3web_06_log', s3({ kmh: 0, rpm: 0, amp: 0, status: 'IDLE' }), tab('log'));
@@ -125,6 +127,6 @@ async function shot(page, name, liveObj, setup) {
   await shot(page, 's3web_08_setup', s3(), tab('setup'));
   const wide = await b.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
   const wp = await wide.newPage();
-  await shot(wp, 's3web_09_dash_desktop', s3(), async p => { await p.click('#styleSeg button[data-s="2"]'); });
+  await shot(wp, 's3web_09_dash_desktop', s3(), async p => {  });
   await b.close();
 })();

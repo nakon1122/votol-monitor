@@ -109,30 +109,71 @@ static void saveTrip() {
   p.putBytes("trip", &t, sizeof t);
   p.end();
 }
-// Close the trip stored in flash (previous power-on or "NEW TRIP") and start a new one.
-static void newTrip(bool fromBoot) {
+// A trip is one key-on: it opens when the controller starts talking and closes when the
+// controller has been silent for KEYOFF_MS (key off), or on "NEW TRIP". Every trip is kept,
+// also short ones. "tripc" = 1 when the stored trip is already in /trips.csv.
+static const uint32_t KEYOFF_MS = 10000;
+static bool tripOpen = false;
+static void closeTrip() {
+  if (!tripOpen) return;
+  saveTrip();
   Preferences p;
   p.begin("votol", false);
   TripSnap t;
-  if (fromBoot && p.getBytes("trip", &t, sizeof t) == sizeof t) {
-    odoBase = t.odoKm;
-    if (t.distM > 50) logger::tripRow(snapRow(t));
-  } else if (!fromBoot) {
-    p.end();
-    saveTrip();
-    p.begin("votol", false);
-    if (p.getBytes("trip", &t, sizeof t) == sizeof t && t.distM > 50) logger::tripRow(snapRow(t));
-    odoBase += S.trip.distM / 1000;
-  }
+  if (p.getBytes("trip", &t, sizeof t) == sizeof t) logger::tripRow(snapRow(t));
+  p.putUChar("tripc", 1);
+  p.end();
+  odoBase += S.trip.distM / 1000;
+  tripOpen = false;
+  logger::flush();
+  S.tripN = logger::loadTrips(S.trips, 8);
+}
+static void openTrip() {
+  Preferences p;
+  p.begin("votol", false);
   tripId = p.getUShort("tripid", 0) + 1;
   p.putUShort("tripid", tripId);
+  p.putUChar("tripc", 0);
   p.end();
   S.trip = ride::Trip();
+  S.gN = 0;
   tripStartMs = millis();
   shortWhen(tripWhen, sizeof tripWhen);
   logger::startTrip(tripId);
+  tripOpen = true;
   saveTrip();
+}
+// fromBoot: the trip of the last power-on is listed if the board lost power before it closed.
+// Otherwise ("NEW TRIP"): close this trip and, with the key on, start the next one.
+static void newTrip(bool fromBoot) {
+  if (fromBoot) {
+    Preferences p;
+    p.begin("votol", false);
+    TripSnap t;
+    if (p.getBytes("trip", &t, sizeof t) == sizeof t) {
+      odoBase = t.odoKm;
+      if (!p.getUChar("tripc", 0)) logger::tripRow(snapRow(t));
+      p.putUChar("tripc", 1);
+    }
+    tripId = p.getUShort("tripid", 0);
+    p.end();
+    tripOpen = false;
+  } else {
+    closeTrip();
+    if (S.linked) openTrip();
+  }
   S.tripN = logger::loadTrips(S.trips, 8);
+}
+// key on / key off from the controller link (called every loop)
+static void keyWatch(uint32_t now) {
+  static uint32_t silentSince = 0;
+  if (S.linked) {
+    silentSince = 0;
+    if (!tripOpen) { LOCK(); openTrip(); UNLOCK(); }
+  } else if (tripOpen) {
+    if (!silentSince) silentSince = now ? now : 1;
+    else if (now - silentSince >= KEYOFF_MS) { LOCK(); closeTrip(); UNLOCK(); silentSince = 0; }
+  }
 }
 
 // ------------------------------------------------------------------- GPS ----
@@ -1059,6 +1100,20 @@ static String api(const String &path, const std::function<String(const char *)> 
       votol::setRaw(S.edit, d, arg("raw").toInt());
     }
     out = paramsJson();
+  } else if (path == "/api/params/setmany") {   // "i:raw,i:raw,..." from a saved parameter file
+    String q = arg("s");
+    if (S.params.complete()) {
+      int st = 0;
+      while (st < (int)q.length()) {
+        int c = q.indexOf(',', st); if (c < 0) c = q.length();
+        String it = q.substring(st, c);
+        int k = it.indexOf(':');
+        int i = k > 0 ? it.substring(0, k).toInt() : -1;
+        if (i >= 0 && i < votol::PARAM_COUNT) votol::setRaw(S.edit, votol::PARAMS[i], it.substring(k + 1).toInt());
+        st = c + 1;
+      }
+    }
+    out = paramsJson();
   } else if (path == "/api/params/undo") { memcpy(S.edit, S.params.b, votol::PARAM_BYTES); out = paramsJson(); }
   else if (path == "/api/params/restore") { a.restoreBackup = arg("id").toInt(); doActions(a); out = paramsJson(); }
   else if (path == "/api/params/write") {
@@ -1075,6 +1130,19 @@ static String api(const String &path, const std::function<String(const char *)> 
     out = settingsJson();
   } else if (path == "/api/clearfaults") { a.clearFaults = true; doActions(a); out = "{}"; }
   else if (path == "/api/newtrip") { a.newTrip = true; doActions(a); out = "{}"; }
+  else if (path == "/api/trips") out = logger::tripsJson(60);
+  else if (path == "/api/faultlog") out = logger::faultsJson(60);
+  else if (path == "/api/trip/del") {
+    if (arg("all") == "yes") logger::clearTrips(tripOpen ? tripId : 0);
+    else logger::delTrip(arg("id").toInt(), tripOpen ? tripId : 0);
+    S.tripN = logger::loadTrips(S.trips, 8);
+    out = logger::tripsJson(60);
+  } else if (path == "/api/fault/del") {
+    if (arg("all") == "yes") logger::clearFaults();
+    else logger::delFault(arg("t").c_str(), arg("e").c_str());
+    S.faultN = logger::loadFaults(S.faults, 10);
+    out = logger::faultsJson(60);
+  }
   else if (path == "/api/ota") out = otaJson();
   else if (path == "/api/ota/check") { ota::check(); out = otaJson(); }
   else if (path == "/api/ota/install") {
@@ -1430,6 +1498,7 @@ void loop() {
   gpsPoll();
   // link status
   S.linked = vlink::alive();
+  keyWatch(now);
   S.uartSwap = vlink::swapped();
   if (!S.linked && !gpsUsable()) S.speedOk = false;
   S.hz = vlink::hz();
@@ -1520,7 +1589,7 @@ void loop() {
     S.fsFreeKB = logger::freeKB();
     S.fsTotalKB = logger::totalKB();
   }
-  if (now - lastSnap >= 30000) { lastSnap = now; LOCK(); saveTrip(); UNLOCK(); }
+  if (tripOpen && now - lastSnap >= 30000) { lastSnap = now; LOCK(); saveTrip(); UNLOCK(); }
   if (cfgDirtyAt && now - cfgDirtyAt > 2000) { cfgDirtyAt = 0; saveSettings(); }
   delay(5);
 }

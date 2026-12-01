@@ -1,35 +1,50 @@
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#05070A">
+<meta name="theme-color" content="#0B0C0E">
 <title>VOTOL Monitor</title>
 <style>
-:root{--bg:#05070A;--bar:#0B1016;--card:#0F161E;--card2:#0E1419;--track:#18212B;--line:#2A3640;--text:#E8EDF2;--muted:#6E7C89;--muted2:#7F8C99;--sub:#B8C4CF;--chip:#1A222B;--g:#00E08A;--y:#FFC400;--r:#FF3B30;--b:#4FC3FF}
+@font-face{font-family:VN;font-weight:700;src:url(data:font/woff;base64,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) format("woff")}
+:root{--bg:#0B0C0E;--bar:#0E1013;--card:#131518;--card2:#111316;--track:#1C1F24;--line:#262A30;--text:#F4F4F5;--muted:#8A9098;--muted2:#9AA0A8;--sub:#C9CDD2;--chip:#1B1E22;--g:#34D399;--y:#FF6A1A;--w:#FFB020;--r:#FF4D6A;--b:#4FC3FF;--num:VN,"Chakra Petch",ui-monospace,Menlo,Consolas,monospace}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,"Noto Sans Thai",Tahoma,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
 header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;background:var(--bar);padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top))}
-.brand{font-weight:800;letter-spacing:1px}.brand b{color:var(--y)}.brand small{color:var(--muted2);font-weight:500;letter-spacing:0;margin-left:4px}
+.brand{font-weight:800;letter-spacing:1px}.brand{font-family:var(--num);letter-spacing:3px}.brand b{color:var(--y)}.brand small{color:var(--muted2);font-weight:500;letter-spacing:0;margin-left:4px}
 .pill{margin-left:auto;padding:3px 12px;border-radius:99px;font-size:12px;font-weight:700;border:1px solid currentColor}
-.gears{display:flex;gap:4px}.gears span{width:24px;text-align:center;border-radius:4px;background:var(--chip);color:#5B6B7B;font-weight:700;font-size:13px;padding:1px 0}.gears .on{background:var(--y);color:#000}
+.gears{display:flex;gap:4px}.gears span{width:24px;text-align:center;border-radius:4px;background:var(--chip);color:#5B6B7B;font-weight:700;font-size:13px;padding:1px 0}.gears .on{background:var(--y);color:#111;box-shadow:0 0 14px #FF6A1A88}
 main{padding:12px 14px 90px;max-width:980px;margin:0 auto}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--bar);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
-nav button{flex:1;background:none;border:0;color:var(--muted2);font:600 12px inherit;padding:12px 0;letter-spacing:.5px}nav button.on{color:var(--b)}
-.card{background:var(--card);border-radius:10px;padding:10px 12px}.c2{background:var(--card2)}
+nav button{flex:1;background:none;border:0;color:var(--muted2);font:600 12px inherit;padding:12px 0;letter-spacing:.5px}nav button.on{color:var(--y)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;animation:cIn .4s ease-out both}.c2{background:var(--card2)}
+@keyframes cIn{from{opacity:0;transform:translateY(6px)}}@keyframes glow{50%{box-shadow:0 0 0 1px #FF2D5566,0 0 28px #FF2D5555}}@keyframes pulse{0%,100%{box-shadow:0 0 0 0 #FF6A1A66}50%{box-shadow:0 0 0 8px #FF6A1A00}}@keyframes blink{50%{opacity:.3}}
+.num,.v,.big{font-family:var(--num);font-variant-numeric:tabular-nums}
+.dash{display:grid;gap:10px}@media(min-width:760px){.dash{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}}
+.gauge{position:relative;padding:6px 6px 12px;text-align:center;transition:box-shadow .3s}.gauge.hot{animation:glow 1s infinite}.gauge svg{width:100%;max-width:360px;display:block;margin:0 auto}
+.gauge .trk{fill:none;stroke:#1C1F24;stroke-width:16;stroke-linecap:round}.gauge .arc{fill:none;stroke-width:16;stroke-linecap:round;transition:stroke-dasharray .25s linear;filter:drop-shadow(0 0 8px #FF6A1A88)}
+.gc{position:absolute;left:0;right:0;top:34%;pointer-events:none}.gc .sp{display:block;font-size:min(19vw,86px);line-height:1;letter-spacing:-1px}.gc .u{color:var(--muted);font-size:13px;margin-top:2px}
+.gc .rp{margin-top:10px;font-size:13px;color:var(--muted)}.gc .rp b{color:var(--text);font-size:19px;margin-left:6px}.pb{position:relative;height:10px;background:#1A1D21;border-radius:5px;margin-top:6px}.pb i{position:absolute;top:0;bottom:0;transition:width .2s}#pbP{left:50%;background:var(--y);border-radius:0 5px 5px 0;box-shadow:0 0 12px #FF6A1A}#pbR{right:50%;background:var(--g);border-radius:5px 0 0 5px;box-shadow:0 0 12px #34D399}.pb b{position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--text)}
+.ptabs{display:flex;gap:2px;overflow-x:auto;margin-top:14px}.ptabs button{flex:0 0 auto;min-height:42px;padding:0 14px;border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;background:transparent;color:var(--muted2);font:600 13px inherit;cursor:pointer}.ptabs button.on{background:var(--card);color:var(--y)}.ptabs i{font-style:normal;background:var(--y);color:#111;border-radius:9px;padding:0 6px;margin-left:6px;font-size:11px}
+.ptab{border-radius:0 14px 14px 14px;padding:4px 10px}.ptbl td{vertical-align:middle}.ptbl tr.chg{background:#FF6A1A14}.ptbl small{display:block;color:var(--muted);font-size:11px}
+.pin{width:84px;text-align:center;background:#08090A;border:1px solid var(--line);border-radius:6px;color:var(--text);font:700 15px var(--num);padding:8px 2px;box-shadow:inset 0 1px 3px #0008;transition:all .25s}.chg .pin{border-color:var(--y);color:var(--y);box-shadow:0 0 0 3px #FF6A1A33}
+.lt{font-size:13px}.lt td,.lt th{padding:7px 3px}.lt .xb{width:36px;height:34px}@media(max-width:480px){.hm{display:none}}
+.pstat{display:flex;flex-wrap:wrap;gap:4px 14px;font:12px var(--num);color:var(--muted);border-top:1px solid var(--line);padding:8px 4px 2px;margin-top:6px}
+#pWrite:not(:disabled){animation:pulse 1.6s infinite}.xb{background:none;border:1px solid var(--line);color:var(--muted2);border-radius:8px;width:40px;height:36px;font-size:16px;cursor:pointer}.xb:hover{color:var(--r);border-color:var(--r)}
+.pill{display:inline-flex;align-items:center;gap:6px}.pill.gr::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;animation:blink 1.4s infinite}
 .l{font-size:11px;font-weight:600;color:var(--muted);letter-spacing:1px;text-transform:uppercase}
 .v{font-size:26px;font-weight:800}.v small{font-size:13px;color:var(--muted2);font-weight:600;margin-left:3px}
 .grid{display:grid;gap:8px}.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
 @media(max-width:560px){.g4{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(2,1fr)}}
-.bar{height:6px;border-radius:3px;background:#1D2731;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;border-radius:3px}
-.btn{background:var(--chip);color:var(--text);border:0;border-radius:8px;padding:10px 14px;font:700 13px inherit;cursor:pointer}
-.btn.y{background:var(--y);color:#000}.btn.g{background:var(--g);color:#000}.btn.r{background:#3A1414;color:var(--r)}.btn:disabled{opacity:.35}
+.bar{height:6px;border-radius:3px;background:#22262B;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;border-radius:3px;transition:width .3s}
+.btn{background:var(--chip);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px 14px;font:700 13px inherit;cursor:pointer;transition:transform .1s,background .2s}.btn:active{transform:scale(.97)}
+.btn.y{background:var(--y);color:#111;border-color:var(--y)}.btn.g{background:var(--g);color:#000}.btn.r{background:#2A1118;color:var(--r);border-color:#4A1A24}.btn:disabled{opacity:.35}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{flex:1}
-table{width:100%;border-collapse:collapse;font-size:14px}th{font-size:11px;color:var(--muted);text-align:left;font-weight:600;letter-spacing:1px;padding:6px 4px}td{padding:7px 4px;border-top:1px solid #151D25}
+table{width:100%;border-collapse:collapse;font-size:14px}th{font-size:11px;color:var(--muted);text-align:left;font-weight:600;letter-spacing:1px;padding:6px 4px}td{padding:7px 4px;border-top:1px solid #1E2126}
 .mut{color:var(--muted)}.sub{color:var(--sub)}.gr{color:var(--g)}.ye{color:var(--y)}.re{color:var(--r)}.bl{color:var(--b)}
 h3{font-size:12px;letter-spacing:1px;color:var(--muted);margin:18px 0 8px;text-transform:uppercase}
-.seg{display:flex;background:var(--chip);border-radius:8px;padding:3px}.seg button{flex:1;border:0;background:none;color:var(--muted2);font:700 12px inherit;padding:7px;border-radius:6px}.seg .on{background:#13202A;color:var(--b)}
-.fault{background:#2A0E0E;color:var(--r);border-radius:8px;padding:8px 12px;font-weight:700;margin-bottom:8px;display:none}
+.seg{display:flex;background:var(--chip);border-radius:8px;padding:3px}.seg button{flex:1;border:0;background:none;color:var(--muted2);font:700 12px inherit;padding:7px;border-radius:6px}.seg .on{background:#26170F;color:var(--y)}
+.fault{background:#2A1118;animation:glow 1.2s infinite;color:var(--r);border-radius:8px;padding:8px 12px;font-weight:700;margin-bottom:8px;display:none}
 .big{font-weight:800;line-height:1;letter-spacing:-2px}
 .step{display:flex;align-items:center;gap:6px}.step button{width:38px;height:34px;border-radius:8px;border:0;background:var(--chip);color:var(--text);font:800 18px inherit}
-.field{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #151D25}.field .n{flex:1}.field .val{min-width:96px;text-align:right;font-weight:700}
+.field{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #1E2126}.field .n{flex:1}.field .val{min-width:96px;text-align:right;font-weight:700}
 .chg{color:var(--y)}
 .modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:9;padding:16px}.modal .card{max-width:520px;width:100%}
 canvas{width:100%;display:block}
@@ -123,15 +138,21 @@ svg text{font-family:inherit}
 <!-- DASH -->
 <section id="t-dash">
   <div class="fault" id="faultBox"></div>
-  <div class="seg" id="styleSeg" style="margin-bottom:10px"><button data-s="0">A · ARC</button><button data-s="1">B · DIGITAL</button><button data-s="2">C · TWIN</button></div>
-  <div id="dashView"></div>
-  <div class="grid g4" style="margin-top:8px">
-    <div class="card"><div class="row"><span class="l" data-i="Battery">Battery</span><span class="sp"></span><b id="soc" class="gr"></b></div><div class="v" id="volt"></div><div class="bar"><i id="socBar"></i></div></div>
-    <div class="card"><div class="l" id="ampL">Current</div><div class="v ye" id="amp"></div><div class="bar"><i id="ampBar"></i></div></div>
-    <div class="card"><div class="l" data-i="Power">Power</div><div class="v bl" id="kw"></div></div>
-    <div class="card"><div class="row"><div><div class="l" data-i="Ctrl">Ctrl</div><div class="v" id="tc" style="font-size:20px"></div></div><span class="sp"></span><div><div class="l" data-i="Motor">Motor</div><div class="v" id="tm" style="font-size:20px"></div></div></div></div>
+  <div class="dash">
+  <div class="card gauge" id="gBox"><svg viewBox="0 0 300 262" aria-hidden="true"><defs><linearGradient id="ga" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#FFB020"/><stop offset=".6" stop-color="#FF6A1A"/><stop offset="1" stop-color="#FF2D55"/></linearGradient></defs>
+    <circle class="trk" cx="150" cy="150" r="128" pathLength="100" stroke-dasharray="75 100" transform="rotate(135 150 150)"/><circle class="arc" id="gArc" cx="150" cy="150" r="128" pathLength="100" stroke="url(#ga)" stroke-dasharray="0 100" transform="rotate(135 150 150)"/><g id="gTicks"></g></svg>
+    <div class="gc"><b class="sp num" id="gSpd">--</b><div class="u" data-i="km/h">km/h</div><div class="rp">RPM<b class="num" id="gRpm">--</b></div></div></div>
+  <div style="display:grid;gap:10px">
+  <div class="card"><div class="row" style="font-size:12px;color:var(--muted)"><span data-i="Regen">Regen</span><span class="sp"></span><b id="pbM" style="font-size:13px"></b><span class="sp"></span><span data-i="Drive">Drive</span></div><div class="pb"><i id="pbR"></i><i id="pbP"></i><b></b></div></div>
+  <div class="grid g2">
+    <div class="card"><div class="row"><span class="l" data-i="Battery">Battery</span><span class="sp"></span></div><div class="v" id="soc">--</div><div class="bar"><i id="socBar"></i></div></div>
+    <div class="card"><div class="l" data-i="Voltage">Voltage</div><div class="v" id="volt">--</div></div>
+    <div class="card"><div class="l" id="ampL">Current</div><div class="v" id="amp">--</div><div class="bar"><i id="ampBar"></i></div></div>
+    <div class="card"><div class="l" data-i="Power">Power</div><div class="v" id="kw">--</div></div>
   </div>
-  <div class="card c2" id="dashDrag" style="margin-top:8px;cursor:pointer"></div>
+  <div class="card grid g2" style="font-size:12px;color:var(--muted)"><div><span data-i="Ctrl">Ctrl</span> <b class="num" id="tc" style="color:var(--text)">--</b><div class="bar"><i id="tcBar" style="background:var(--w)"></i></div></div><div><span data-i="Motor">Motor</span> <b class="num" id="tm" style="color:var(--text)">--</b><div class="bar"><i id="tmBar" style="background:var(--y)"></i></div></div></div>
+  </div></div>
+  <div class="card c2" id="dashDrag" style="margin-top:10px;cursor:pointer"></div>
   <div class="row mut" style="margin-top:10px;font-size:13px"><span id="tripLine"></span><span class="sp"></span><span id="linkLine"></span></div>
 </section>
 <!-- DRAG -->
@@ -197,19 +218,21 @@ svg text{font-family:inherit}
 <section id="t-log" hidden>
   <div class="card"><div class="l" data-i="This trip">This trip</div><div class="grid g3" id="tripGrid" style="margin-top:6px"></div><div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn" onclick="act('/api/newtrip')" data-i="NEW TRIP">NEW TRIP</button></div></div>
   <h3 data-i="Speed & current (1 point / s)">Speed &amp; current (1 point / s)</h3><div class="card c2"><canvas id="graph" height="220"></canvas><div class="row mut" style="font-size:12px;margin-top:6px"><span class="gr">&#9679; <span data-i="km/h">km/h</span></span><span class="ye">&#9679; <span data-i="current A">current A</span></span></div></div>
-  <h3 data-i="Trips">Trips</h3><div class="card c2"><table><thead><tr><th>#</th><th data-i="Start">Start</th><th data-i="km">km</th><th data-i="Max">Max</th><th data-i="Max A">Max A</th><th>Wh/km</th></tr></thead><tbody id="trips"></tbody></table></div>
-  <h3 data-i="Faults">Faults</h3><div class="card c2"><table><thead><tr><th data-i="Time">Time</th><th data-i="Fault">Fault</th><th>km/h</th><th>A</th><th>V</th></tr></thead><tbody id="faults"></tbody></table>
-    <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn r" onclick="act('/api/clearfaults')" data-i="CLEAR FAULTS">CLEAR FAULTS</button></div></div>
+  <h3 data-i="Trips (one per key-on)">Trips (one per key-on)</h3><div class="card c2"><div style="overflow-x:auto"><table class="lt"><thead><tr><th>#</th><th data-i="Start">Start</th><th data-i="km">km</th><th data-i="Max">Max</th><th class="hm" data-i="Avg">Avg</th><th>Wh/km</th><th data-i="Duration">Duration</th><th></th></tr></thead><tbody id="trips"></tbody></table></div>
+    <div class="row" style="margin-top:8px"><a class="bl" href="/dl?f=/trips.csv" style="font-size:13px" data-i="Download CSV">Download CSV</a><span class="sp"></span><button class="btn r" onclick="tripDel(0)" data-i="DELETE ALL">DELETE ALL</button></div></div>
+  <h3 data-i="Faults">Faults</h3><div class="card c2"><div style="overflow-x:auto"><table class="lt"><thead><tr><th data-i="Time">Time</th><th data-i="Fault">Fault</th><th>km/h</th><th>A</th><th class="hm">V</th><th></th></tr></thead><tbody id="faults"></tbody></table></div>
+    <div class="row" style="margin-top:8px"><button class="btn" onclick="act('/api/clearfaults')" data-i="CLEAR FAULTS IN CONTROLLER">CLEAR FAULTS IN CONTROLLER</button><span class="sp"></span><button class="btn r" onclick="faultDel(-1)" data-i="CLEAR LOG">CLEAR LOG</button></div></div>
   <h3 data-i="Files (CSV opens in Excel)">Files (CSV opens in Excel)</h3><div class="card c2"><table id="files"></table></div>
 </section>
 <!-- TUNE -->
 <section id="t-tune" hidden>
   <div class="card"><div class="row"><div><b id="pHead">Parameters not read yet</b><div class="mut" id="pSub" style="font-size:13px;margin-top:4px"></div></div><span class="sp"></span><span id="pMsg" style="font-weight:700;font-size:13px"></span></div>
-    <div class="row" style="margin-top:10px"><button class="btn" id="pRead" data-i="READ">READ</button><div class="seg" id="stepSeg" style="width:160px"><button data-k="1" class="on">x1</button><button data-k="10">x10</button><button data-k="100">x100</button></div><span class="sp"></span><button class="btn" id="pAdv"></button><button class="btn" id="pUndo" data-i="UNDO ALL">UNDO ALL</button><button class="btn y" id="pWrite" disabled>WRITE</button></div></div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="pRead" data-i="READ">READ</button><div class="seg" id="stepSeg" style="width:160px"><button data-k="1" class="on">x1</button><button data-k="10">x10</button><button data-k="100">x100</button></div><span class="sp"></span><button class="btn" id="pAdv"></button><button class="btn" id="pUndo" data-i="UNDO ALL">UNDO ALL</button><button class="btn y" id="pWrite" disabled>WRITE</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn" onclick="pSave()" data-i="SAVE FILE">SAVE FILE</button><button class="btn" onclick="$('pFile').click()" data-i="OPEN FILE">OPEN FILE</button><input type="file" id="pFile" accept=".json,application/json" hidden onchange="pOpen(this)"><span class="sp"></span><span class="mut" style="font-size:12px" data-i="Values from a file go into the editor; nothing is written until you press WRITE">Values from a file go into the editor; nothing is written until you press WRITE</span></div></div>
+  <div id="pGroups"></div>
   <h3 data-i="Launch profile (against wheel spin)">Launch profile (against wheel spin)</h3><div class="card c2"><div class="mut" style="font-size:12px;margin-bottom:6px" data-i="Lower throttle rise / start torque = less wheel spin. Apply loads the values into the editor; then press WRITE.">Lower throttle rise / start torque = less wheel spin. Apply loads the values into the editor; then press WRITE.</div>
     <table><thead><tr><th data-i="Setting">Setting</th><th data-i="Now">Now</th><th data-i="Street">Street</th><th></th><th class="ye" data-i="Launch">Launch</th><th></th></tr></thead><tbody id="prof"></tbody></table>
     <div class="row" style="margin-top:8px"><button class="btn" onclick="profCap(0)" data-i="SAVE NOW AS STREET">SAVE NOW AS STREET</button><button class="btn" onclick="profCap(1)" data-i="SAVE NOW AS LAUNCH">SAVE NOW AS LAUNCH</button><span class="sp"></span><button class="btn" onclick="profApply(0)" data-i="APPLY STREET">APPLY STREET</button><button class="btn y" onclick="profApply(1)" data-i="APPLY LAUNCH">APPLY LAUNCH</button></div></div>
-  <div id="pGroups"></div>
   <h3 data-i="Backups (saved automatically on every new read)">Backups (saved automatically on every new read)</h3><div class="card c2"><table><tbody id="backups"></tbody></table></div>
 </section>
 <!-- SETUP -->
@@ -261,7 +284,7 @@ const WEB={"DASH":"หน้าปัด","Power":"กำลัง","Ctrl":"ก�
 "%d KB free":"ว่าง %d KB","%d sats":"%d ดวง","Connected to %s · %s":"เชื่อมต่อ %s แล้ว · %s","Connecting to %s...":"กำลังเชื่อมต่อ %s...",
 "Not set. The board joins this network to download updates; its own hotspot stays on.":"ยังไม่ได้ตั้ง · บอร์ดจะต่อเครือข่ายนี้เพื่อดาวน์โหลดอัปเดต ฮอตสปอตของบอร์ดยังเปิดอยู่",
 "Installed %s":"ติดตั้งอยู่ %s"," · latest %s":" · ล่าสุด %s","Last update did not start - previous version restored. ":"อัปเดตล่าสุดเปิดไม่สำเร็จ - กลับไปใช้เวอร์ชันเดิมแล้ว ",
-"Stop the bike first (0 RPM)":"จอดรถก่อน (0 RPM)","busy":"กำลังทำงานอยู่","Advanced settings are hidden (risky). Press ADVANCED to show them.":"ซ่อนค่าขั้นสูง (เสี่ยง) ไว้ กด ขั้นสูง เพื่อแสดง"};
+"Stop the bike first (0 RPM)":"จอดรถก่อน (0 RPM)","busy":"กำลังทำงานอยู่","Drive":"กำลังขับ","Accel":"เร่ง","Cruise":"ขับปกติ","Voltage":"แรงดัน","Parameter":"พารามิเตอร์","Was":"เดิม","New":"ใหม่","SAVE FILE":"บันทึกไฟล์","OPEN FILE":"เปิดไฟล์","DELETE ALL":"ลบทั้งหมด","CLEAR LOG":"ล้างบันทึก","CLEAR FAULTS IN CONTROLLER":"ล้าง fault ในกล่อง","Trips (one per key-on)":"ทริป (บันทึกทุกครั้งที่เปิดกุญแจ)","Avg":"เฉลี่ย","Duration":"เวลา","Delete trip #%d? Its log files are deleted too. This cannot be undone.":"ลบทริป #%d ? ไฟล์ log ของทริปนี้จะถูกลบด้วย กู้คืนไม่ได้","Delete all trips and their log files? This cannot be undone.":"ลบทริปทั้งหมดพร้อมไฟล์ log? กู้คืนไม่ได้","Delete this fault record?":"ลบรายการข้อผิดพลาดนี้?","Clear the whole fault log? This cannot be undone.":"ล้างบันทึกข้อผิดพลาดทั้งหมด? กู้คืนไม่ได้","Read the parameters first":"กด อ่านค่า จากกล่องก่อน","Not a parameter file":"ไม่ใช่ไฟล์ค่าพารามิเตอร์","Loaded %d values from the file. Press WRITE to send them.":"โหลด %d ค่าจากไฟล์แล้ว กด เขียนค่า เพื่อส่งลงกล่อง","Values from a file go into the editor; nothing is written until you press WRITE":"ค่าจากไฟล์จะเข้าตัวแก้ก่อน ยังไม่เขียนลงกล่องจนกว่าจะกด เขียนค่า","%d changed":"แก้ %d ค่า","connected":"เชื่อมต่อแล้ว","no data":"ไม่มีข้อมูล","Advanced settings are hidden (risky). Press ADVANCED to show them.":"ซ่อนค่าขั้นสูง (เสี่ยง) ไว้ กด ขั้นสูง เพื่อแสดง"};
 let LANG=(()=>{try{return localStorage.vlang||'th'}catch(e){return 'th'}})();
 const t=s=>LANG=='th'?(WEB[s]??I18N[s]??s):s;
 // printf-style: %s %d %u %X %05X %.1f %+.2f %%
@@ -281,37 +304,29 @@ applyLang();
 const api=async(p,q)=>{const r=await fetch(p+(q?'?'+new URLSearchParams(q):''));return r.json()};
 const act=(p,q)=>api(p,q).then(()=>{lists();});
 const f1=v=>(+v).toFixed(1), f2=v=>(+v).toFixed(2);
-let KA1=0.1157,L={},tab='dash',style=(()=>{try{return +(localStorage.vstyle||0)}catch(e){return 0}})(),stepK=1,P=null,lastGauge=-1;
+let KA1=0.1157,L={},tab='dash',stepK=1,P=null,lastGauge=-1;
 try{fetch('/api/time?t='+Date.now()+'&tz='+(-new Date().getTimezoneOffset()))}catch(e){}
 // ---------- tabs
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x==b));
   document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!='t-'+tab);if(tab=='log'){lists();files()}if(tab=='tune')params();if(tab=='setup')settings();if(tab=='drag')lists();if(L.drag){if(tab=='drag')renderDrag();if(tab=='dash')renderDashDrag()}});
-document.querySelectorAll('#styleSeg button').forEach(b=>{b.onclick=()=>{style=+b.dataset.s;try{localStorage.vstyle=style}catch(e){}buildDash()}});
 // ---------- gauges (SVG)
 const NS='http://www.w3.org/2000/svg';
-function arcPath(cx,cy,r,a0,a1){const p=(a)=>[cx+r*Math.cos(a*Math.PI/180),cy+r*Math.sin(a*Math.PI/180)];const [x0,y0]=p(a0),[x1,y1]=p(a1);return `M${x0},${y0} A${r},${r} 0 ${(a1-a0)>180?1:0} 1 ${x1},${y1}`}
-function gaugeSvg(id,max,lo,label,unit,colorful){const T=lo<0?[lo,0,max*.25,max*.5,max*.75,max]:[0,1,2,3,4,5,6].map(i=>max*i/6);const a0=135,a1=405;let s=`<svg viewBox="0 0 300 260" style="width:100%;max-height:330px"><defs><linearGradient id="gr${id}" x1="0" x2="1"><stop offset="0" stop-color="#00E08A"/><stop offset=".6" stop-color="#FFC400"/><stop offset="1" stop-color="#FF3B30"/></linearGradient></defs>`;
-  s+=`<path d="${arcPath(150,140,112,a0,a1)}" stroke="#18212B" stroke-width="16" fill="none" stroke-linecap="round"/>`;
-  s+=`<path id="${id}Arc" d="" stroke="${colorful?'url(#gr'+id+')':'#FFC400'}" stroke-width="16" fill="none" stroke-linecap="round"/>`;
-  T.forEach(v=>{const a=(a0+(a1-a0)*(v-lo)/(max-lo))*Math.PI/180;s+=`<text x="${150+82*Math.cos(a)}" y="${144+82*Math.sin(a)}" fill="#6E7C89" font-size="11" text-anchor="middle">${Math.round(v)}</text>`});
-  s+=`<text id="${id}Val" x="150" y="160" fill="#E8EDF2" font-size="72" font-weight="800" text-anchor="middle">--</text><text x="150" y="186" fill="#7F8C99" font-size="14" text-anchor="middle">${unit}</text><text id="${id}Sub" x="150" y="236" fill="#B8C4CF" font-size="14" font-weight="700" text-anchor="middle"></text></svg>`;return s}
-function setGauge(id,v,max,lo){const f=Math.max(0,Math.min(1,(v-lo)/(max-lo))),z=Math.max(0,Math.min(1,(0-lo)/(max-lo)));const el=$(id+'Arc');if(!el)return;
-  const a=135+270*f,az=135+270*(lo<0?z:0);el.setAttribute('d',Math.abs(a-az)<0.5?'':(a>az?arcPath(150,140,112,az,a):arcPath(150,140,112,a,az)));el.setAttribute('stroke',lo<0&&v<0?'#00E08A':el.getAttribute('stroke'))}
-function buildDash(){document.querySelectorAll('#styleSeg button').forEach(x=>x.classList.toggle('on',+x.dataset.s==style));const m=L.maxKmh||120,ma=L.maxAmp||200;let h='';
-  if(style==0)h=`<div class="card c2">${gaugeSvg('gS',m,0,'','km/h',true)}</div>`;
-  else if(style==1)h=`<div class="card c2" style="text-align:center;padding:18px 8px"><div id="rpmBar" style="display:grid;grid-template-columns:repeat(30,1fr);gap:3px;margin-bottom:6px"></div><div class="row mut" style="font-size:13px"><span>RPM <b id="bRpm" class="sub"></b></span></div><div class="big" id="bSpd" style="font-size:min(42vw,220px)">--</div><div class="mut" style="letter-spacing:3px;font-weight:700">KM/H</div></div>`;
-  else h=`<div class="grid g2"><div class="card c2">${gaugeSvg('gS',m,0,'','km/h',false)}</div><div class="card c2">${gaugeSvg('gA',ma,-ma/4,'','A',false)}</div></div>`;
-  $('dashView').innerHTML=h;if(style==1){let b='';for(let i=0;i<30;i++)b+=`<i style="height:16px;border-radius:2px;background:#141A20"></i>`;$('rpmBar').innerHTML=b}if(style==0)$('gSArc').setAttribute('stroke','url(#grgS)');if(style==2)$('gSArc').setAttribute('stroke','#00E08A');renderDash()}
+function buildDash(){const m=L.maxKmh||120;let h='';const n=m<=100?5:m<=160?8:10;
+  for(let i=0;i<=n*2;i++){const a=(135+270*i/(n*2))*Math.PI/180,c=Math.cos(a),sn=Math.sin(a),mj=i%2==0,r1=114,r2=mj?102:108;
+    h+=`<line x1="${150+r1*c}" y1="${150+r1*sn}" x2="${150+r2*c}" y2="${150+r2*sn}" stroke="${mj?'#C9CDD2':'#5A6068'}" stroke-width="2"/>`;
+    if(mj)h+=`<text x="${150+90*c}" y="${154+90*sn}" fill="#8A9098" font-size="11" text-anchor="middle" font-family="VN,monospace">${Math.round(m*i/(n*2))}</text>`}
+  $('gTicks').innerHTML=h;renderDash()}
 // ---------- live
-function renderDash(){if(!L.drag)return;const ok=L.linked,sp=L.speedOk;const kmh=sp?Math.round(L.kmh):'--';
-  if(style!=1){setGauge('gS',sp?L.kmh:0,L.maxKmh,0);$('gSVal').textContent=kmh;$('gSSub').textContent=ok?L.rpm+' '+t('rpm'):(L.gps.fix?tf('GPS %d sats',L.gps.sats):'')}
-  if(style==2){setGauge('gA',ok?L.amp:0,L.maxAmp,-L.maxAmp/4);$('gAVal').textContent=ok?Math.round(L.amp):'--';$('gASub').textContent=ok?f2(L.kw)+' kW':''}
-  if(style==1){$('bSpd').textContent=kmh;$('bRpm').textContent=ok?L.rpm:'--';const max=L.maxKmh/(KA1),lit=ok?Math.round(30*L.rpm/max):0;
-    [...$('rpmBar').children].forEach((e,i)=>e.style.background=i<lit?(i<18?'#00E08A':i<25?'#FFC400':'#FF3B30'):'#141A20')}
-  $('volt').innerHTML=ok?f1(L.volt)+'<small>V</small>':'--';$('soc').textContent=ok?L.soc+'%':'';$('socBar').style.cssText=`width:${ok?L.soc:0}%;background:${L.soc<15?'#FF3B30':'#00E08A'}`;
-  $('amp').innerHTML=ok?f1(L.amp)+'<small>A</small>':'--';$('amp').className='v '+(L.amp<0?'gr':'ye');$('ampL').textContent=t(L.amp<0&&ok?'Regen':'Current');
-  $('ampBar').style.cssText=`width:${ok?Math.min(100,Math.abs(L.amp)/L.maxAmp*100):0}%;background:${L.amp<0?'#00E08A':'#FFC400'}`;
-  $('kw').innerHTML=ok?f2(L.kw)+'<small>kW</small>':'--';$('tc').textContent=ok?L.tc+'°C':'--';$('tm').textContent=ok?L.tm+'°C':'--';
+function renderDash(){if(!L.drag)return;const ok=L.linked,sp=L.speedOk,m=L.maxKmh||120,ma=L.maxAmp||200,a=ok?L.amp:0;
+  $('gArc').style.strokeDasharray=(75*Math.max(0,Math.min(1,(sp?L.kmh:0)/m))).toFixed(2)+' 100';$('gSpd').textContent=sp?Math.round(L.kmh):'--';
+  $('gRpm').textContent=ok?L.rpm:(L.gps&&L.gps.fix?tf('GPS %d sats',L.gps.sats):'--');$('gBox').classList.toggle('hot',sp&&L.kmh>m*.9);
+  $('pbP').style.width=Math.min(50,Math.max(0,a)/ma*50)+'%';$('pbR').style.width=Math.min(50,Math.max(0,-a)/(ma/4)*50)+'%';
+  $('pbM').textContent=ok?(a<0?t('Regen'):a>ma*.5?t('Accel'):t('Cruise'))+' · '+f1(L.kw)+' kW':'';$('pbM').style.color=a<0?'var(--g)':'var(--y)';
+  $('volt').innerHTML=ok?f1(L.volt)+'<small>V</small>':'--';$('soc').innerHTML=ok?L.soc+'<small>%</small>':'--';$('socBar').style.cssText=`width:${ok?L.soc:0}%;background:${L.soc<15?'var(--r)':'var(--g)'}`;
+  $('amp').innerHTML=ok?Math.round(L.amp)+'<small>A</small>':'--';$('amp').style.color=L.amp<0?'var(--g)':'';$('ampL').textContent=t(L.amp<0&&ok?'Regen':'Current');
+  $('ampBar').style.cssText=`width:${ok?Math.min(100,Math.abs(L.amp)/ma*100):0}%;background:${L.amp<0?'var(--g)':'var(--y)'}`;
+  $('kw').innerHTML=ok?f1(L.kw)+'<small>kW</small>':'--';$('tc').textContent=ok?L.tc+'°C':'--';$('tm').textContent=ok?L.tm+'°C':'--';
+  $('tcBar').style.width=(ok?Math.min(100,L.tc/120*100):0)+'%';$('tmBar').style.width=(ok?Math.min(100,L.tm/140*100):0)+'%';
   $('tripLine').textContent=tf('TRIP %.1f km · ODO %.0f km',L.trip.km,L.odo);$('linkLine').textContent=ok?tf('%.0f Hz · %d baud',L.hz,L.baud):t(sp?'GPS only':'waiting for controller');
   const fb=$('faultBox');fb.style.display=ok&&L.faults?'block':'none';fb.textContent=tf('FAULT: %s',tF(L.fault))}
 function renderHeader(){const p=$('pill');let w,c;if(!L.linked&&L.speedOk){w='GPS';c='bl'}else if(!L.linked){w='NO LINK';c='mut'}else if(L.faults){w='FAULT';c='re'}else{w=L.status;c=L.status=='RUN'?'gr':L.status=='BRAKE'?'bl':'sub'}p.textContent=t(w);p.className='pill '+c;
@@ -492,9 +507,16 @@ async function poll(){if(ES&&esOk&&Date.now()-esAt<1500){setTimeout(poll,1000);r
   setTimeout(poll,(tab=='dash'||tab=='drag')?250:1000)}
 function live(){if(!stream())poll();else setTimeout(()=>{if(!esOk)poll()},2500)}
 // ---------- lists / log
+const tHM=x=>{x=+x||0;return x>=3600?Math.floor(x/3600)+':'+String(Math.floor(x/60)%60).padStart(2,'0')+' h':Math.round(x/60)+' min'};
+async function logLists(){try{const T=await api('/api/trips');renderTrips(T)}catch(e){}try{renderFaults(await api('/api/faultlog'))}catch(e){}}
+function renderTrips(T){$('trips').innerHTML=T.map(x=>`<tr><td><b>${x.id}</b></td><td class="sub">${x.when}</td><td class="num">${f1(x.km)}</td><td class="num">${x.max.toFixed(0)}</td><td class="num hm">${x.avg.toFixed(0)}</td><td class="num">${x.km>0.05?x.whkm.toFixed(0):'-'}</td><td class="mut">${tHM(x.secs)}</td><td style="text-align:right"><button class="xb" aria-label="${t('DELETE')}" onclick="tripDel(${x.id})">&#10005;</button></td></tr>`).join('')||`<tr><td class="mut" colspan="8">${t('No trips yet')}</td></tr>`}
+let FL=[];function renderFaults(F){FL=F;$('faults').innerHTML=F.map((f,i)=>`<tr><td class="sub">${f.t.slice(5,16)}</td><td class="${f.e=='SET'?'re':'gr'}"><b>${f.e=='SET'?'● '+tF(f.name):'○ '+t('cleared')}</b></td><td class="num">${f.kmh.toFixed(0)}</td><td class="num">${f.amp.toFixed(0)}</td><td class="num hm">${f1(f.volt)}</td><td style="text-align:right"><button class="xb" aria-label="${t('DELETE')}" onclick="faultDel(${i})">&#10005;</button></td></tr>`).join('')||`<tr><td class="gr" colspan="6">${t('No faults recorded')}</td></tr>`}
+async function tripDel(id){if(!confirm(id?tf('Delete trip #%d? Its log files are deleted too. This cannot be undone.',id):t('Delete all trips and their log files? This cannot be undone.')))return;
+  try{renderTrips(await api('/api/trip/del',id?{id}:{all:'yes'}));files()}catch(e){}}
+async function faultDel(i){const f=FL[i];if(!confirm(f?t('Delete this fault record?'):t('Clear the whole fault log? This cannot be undone.')))return;
+  try{renderFaults(await api('/api/fault/del',f?{t:f.t,e:f.e}:{all:'yes'}))}catch(e){}}
 let LS={};async function lists(){try{LS=await api('/api/lists')}catch(e){return}
-  $('trips').innerHTML=LS.trips.map(t=>`<tr><td><b>${t.id}</b></td><td class="sub">${t.when}</td><td>${f1(t.km)}</td><td>${t.max.toFixed(0)}</td><td>${t.maxA.toFixed(0)}</td><td>${t.whkm.toFixed(0)}</td></tr>`).join('')||`<tr><td class="mut">${t('No trips yet')}</td></tr>`;
-  $('faults').innerHTML=LS.faults.map(f=>`<tr><td class="sub">${f.when}</td><td class="${f.set?'re':'gr'}"><b>${f.set?'● '+tF(f.name):'○ '+t('cleared')}</b></td><td>${f.kmh.toFixed(0)}</td><td>${f.amp.toFixed(0)}</td><td>${f1(f.volt)}</td></tr>`).join('')||`<tr><td class="gr">${t('No faults recorded')}</td></tr>`;
+  if(tab=='log')logLists();
   runs();
   $('backups').innerHTML=LS.backups.map(b=>`<tr><td><b>#${b.id}</b></td><td class="sub">${b.when}</td><td class="mut">${tf('check %05X',b.sum)}</td><td style="text-align:right"><button class="btn" onclick="restore(${b.id})">${t('RESTORE')}</button></td></tr>`).join('')||`<tr><td class="mut">${t('No backups yet - press READ')}</td></tr>`;
   drawGraph()}
@@ -502,9 +524,9 @@ function renderTrip(){if(!L.trip)return;const T=L.trip;$('tripGrid').innerHTML=[
 function drawGraph(){const c=$('graph'),g=LS.graph;if(!g)return;const W=c.clientWidth,H=220;c.width=W*devicePixelRatio;c.height=H*devicePixelRatio;const x=c.getContext('2d');x.scale(devicePixelRatio,devicePixelRatio);
   const n=g.kmh.length;x.fillStyle='#6E7C89';x.font='11px Inter,sans-serif';if(n<2){x.font='13px Inter,"Noto Sans Thai",sans-serif';x.textAlign='center';x.fillText(t('Not enough data yet'),W/2,H/2);return}
   const mk=Math.ceil(Math.max(10,...g.kmh)/20)*20,ma=Math.ceil(Math.max(10,...g.amp)/50)*50,mi=Math.floor(Math.min(0,...g.amp)/50)*50,L0=34,R0=W-34,T=8,B=H-18;
-  x.strokeStyle='#1C2630';for(let i=0;i<=4;i++){const y=B-(B-T)*i/4;x.beginPath();x.moveTo(L0,y);x.lineTo(R0,y);x.stroke();x.fillStyle='#00E08A';x.fillText(Math.round(mk*i/4),4,y+4);x.fillStyle='#FFC400';x.fillText(Math.round(mi+(ma-mi)*i/4),R0+4,y+4)}
+  x.strokeStyle='#22262B';for(let i=0;i<=4;i++){const y=B-(B-T)*i/4;x.beginPath();x.moveTo(L0,y);x.lineTo(R0,y);x.stroke();x.fillStyle='#34D399';x.fillText(Math.round(mk*i/4),4,y+4);x.fillStyle='#FF6A1A';x.fillText(Math.round(mi+(ma-mi)*i/4),R0+4,y+4)}
   const line=(a,f,col)=>{x.strokeStyle=col;x.lineWidth=2;x.beginPath();a.forEach((v,i)=>{const px=L0+(R0-L0)*i/(n-1),py=f(v);i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()};
-  line(g.amp,v=>B-(B-T)*(v-mi)/(ma-mi),'#FFC400');line(g.kmh,v=>B-(B-T)*v/mk,'#00E08A')}
+  line(g.amp,v=>B-(B-T)*(v-mi)/(ma-mi),'#FF6A1A');line(g.kmh,v=>B-(B-T)*v/mk,'#34D399')}
 async function files(){try{const j=await api('/api/files');$('files').innerHTML=j.map(f=>`<tr><td><a class="bl" href="/dl?f=${encodeURIComponent(f.n)}">${f.n}</a></td><td class="mut">${(f.s/1024).toFixed(1)} KB</td><td style="text-align:right"><button class="btn" onclick="delFile('${f.n}')">${t('DELETE')}</button></td></tr>`).join('')}catch(e){}}
 async function delFile(n){if(confirm(tf('Delete %s?',n))){await fetch('/del?f='+encodeURIComponent(n));files()}}
 // ---------- tune
@@ -523,8 +545,21 @@ function renderParams(p){P=p;const ch=p.fields.filter(f=>f.r!=f.ro);
   $('pMsg').textContent=tm(p.msg);$('pMsg').className=p.kind==1?'gr':p.kind==2?'re':'ye';
   $('pWrite').disabled=!ch.length||p.busy;$('pWrite').textContent=ch.length?tf('WRITE (%d)',ch.length):t('WRITE');$('pAdv').textContent=t(ADV?'ADVANCED: ON':'ADVANCED: OFF');$('pAdv').className='btn'+(ADV?' y':'');$('pRead').disabled=p.busy;
   const vis=p.fields.filter(f=>!f.adv||ADV||f.r!=f.ro),hid=p.fields.length-vis.length;const groups=[...new Set(vis.map(f=>f.g))];
-  $('pGroups').innerHTML=(hid?`<div class="mut" style="font-size:12px;margin-top:12px">${t('Advanced settings are hidden (risky). Press ADVANCED to show them.')}</div>`:'')+groups.map(g=>`<h3>${t(g)}</h3><div class="card c2">`+vis.filter(f=>f.g==g).map(f=>`<div class="field"><div class="n">${t(f.n)}${f.adv?' <span class="ye" style="font-size:11px">⚠</span>':''}<div class="mut" style="font-size:11px">${f.r!=f.ro?tf('was %s',f.o.toFixed(f.d)+' '+f.u):''}</div></div><div class="val ${f.r!=f.ro?'chg':''}">${f.v.toFixed(f.d)} ${f.u}</div><div class="step"><button onclick="bump(${f.i},-1)">−</button><button onclick="bump(${f.i},1)">+</button></div></div>`).join('')+'</div>').join('');
+  if(!groups.includes(PT))PT=groups[0];const cnt=g=>vis.filter(f=>f.g==g&&f.r!=f.ro).length;
+  $('pGroups').innerHTML=(hid?`<div class="mut" style="font-size:12px;margin-top:12px">${t('Advanced settings are hidden (risky). Press ADVANCED to show them.')}</div>`:'')+
+   `<div class="ptabs">${groups.map(g=>`<button class="${g==PT?'on':''}" onclick="PT='${g}';renderParams(P)">${t(g)}${cnt(g)?'<i>'+cnt(g)+'</i>':''}</button>`).join('')}</div>`+
+   `<div class="card ptab"><table class="ptbl"><thead><tr><th>${t('Parameter')}</th><th style="text-align:right">${t('Was')}</th><th style="text-align:center">${t('New')}</th><th></th></tr></thead><tbody>`+
+   vis.filter(f=>f.g==PT).map(f=>`<tr class="${f.r!=f.ro?'chg':''}"><td>${t(f.n)}${f.adv?' <span class="ye" style="font-size:11px">⚠</span>':''}<small>${f.u||'—'}</small></td><td class="num mut" style="text-align:right">${f.o.toFixed(f.d)}</td><td style="text-align:center"><input class="pin" value="${f.v.toFixed(f.d)}" inputmode="decimal" aria-label="${t(f.n)}" onchange="pset(${f.i},this.value)"></td><td><span class="step" style="justify-content:flex-end"><button onclick="bump(${f.i},-1)" aria-label="−">−</button><button onclick="bump(${f.i},1)" aria-label="+">+</button></span></td></tr>`).join('')+
+   `</tbody></table><div class="pstat"><span class="${p.linked?'gr':'re'}">● ${t(p.linked?'connected':'no data')}</span><span>${L.baud||'-'} baud</span><span>${p.linked?L.rpm:'-'} RPM</span><span>${tf('check %05X',p.sum)}</span><span>${ch.length?tf('%d changed',ch.length):''}</span></div></div>`;
   if(!p.have)$('pGroups').innerHTML='';}
+let PT='';function thrRaw(v){let b=0,e=9;for(let r=0;r<256;r++){const x=Math.abs(Math.floor(r*550/255+2.2)/100-v);if(x<e){e=x;b=r}}return b}
+function pset(i,val){const f=P.fields.find(x=>x.i==i),v=parseFloat(String(val).replace(',','.'));if(!f||isNaN(v)){renderParams(P);return}
+  const raw=f.g=='Throttle'&&f.u=='V'&&f.d==2?thrRaw(v):Math.round(v*Math.pow(10,f.d));api('/api/params/set',{i,raw:Math.max(f.mn,Math.min(f.mx,raw))}).then(renderParams)}
+function pSave(){if(!P||!P.have){alert(t('Read the parameters first'));return}const d={votol:'params',v:1,fw:L.fw||'',when:P.when,sum:P.sum,fields:P.fields.map(f=>({i:f.i,g:f.g,n:f.n,u:f.u,v:+f.v.toFixed(f.d),r:f.r}))};
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,1)],{type:'application/json'}));const n=new Date();a.download=`votol_params_${n.getFullYear()}${String(n.getMonth()+1).padStart(2,'0')}${String(n.getDate()).padStart(2,'0')}_${String(n.getHours()).padStart(2,'0')}${String(n.getMinutes()).padStart(2,'0')}.json`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+function pOpen(inp){const fl=inp.files[0];inp.value='';if(!fl)return;if(!P||!P.have){alert(t('Read the parameters first'));return}const rd=new FileReader();rd.onload=async()=>{let d;try{d=JSON.parse(rd.result)}catch(e){d=null}
+  if(!d||d.votol!='params'||!Array.isArray(d.fields)){alert(t('Not a parameter file'));return}const m=d.fields.filter(x=>P.fields.some(f=>f.i==x.i&&f.n==x.n)).map(x=>x.i+':'+x.r).join(',');
+  try{renderParams(await api('/api/params/setmany',{s:m}));alert(tf('Loaded %d values from the file. Press WRITE to send them.',m?m.split(',').length:0))}catch(e){}};rd.readAsText(fl)}
 function bump(i,d){const f=P.fields.find(x=>x.i==i);api('/api/params/set',{i,raw:f.r+d*f.st*stepK}).then(renderParams)}
 function restore(id){if(confirm(tf('Load backup #%d into the editor? (Nothing is written until you press WRITE)',id)))api('/api/params/restore',{id}).then(renderParams)}
 $('pWrite').onclick=()=>{const ch=P.fields.filter(f=>f.r!=f.ro);$('mBody').innerHTML=`<table>${ch.map(f=>`<tr><td class="mut">${t(f.g)}</td><td>${t(f.n)}</td><td class="ye" style="text-align:right"><b>${f.o.toFixed(f.d)} &rarr; ${f.v.toFixed(f.d)} ${f.u}</b></td></tr>`).join('')}</table>
@@ -560,7 +595,7 @@ async function cloudSt(){try{const c=await api('/api/cloud');
 let bleOn=true;
 async function bleToggle(){await api('/api/ble?on='+(bleOn?0:1));cloudSt()}
 async function pair(){const r=await api('/api/pair/start');const box=$('cPair');box.style.display='block';
-  box.innerHTML=`${t('Open this link on your phone (signed in to BATTLAB), then choose VOTOL Setup over Bluetooth:')}<br><a href="${r.url}" target="_blank" style="color:#FFC400;word-break:break-all">${r.url}</a><br><span class="mut">${t('Valid for 3 minutes')}</span>`;cloudSt()}
+  box.innerHTML=`${t('Open this link on your phone (signed in to BATTLAB), then choose VOTOL Setup over Bluetooth:')}<br><a href="${r.url}" target="_blank" style="color:#FF6A1A;word-break:break-all">${r.url}</a><br><span class="mut">${t('Valid for 3 minutes')}</span>`;cloudSt()}
 setInterval(()=>{if(!$('t-setup').hidden){wifi();cloudSt()}},4000);
 api("/api/settings").then(s=>{KA1=s.kmhAt1000/1000}).catch(()=>{});
 live();

@@ -19,6 +19,13 @@ void flush();
 void tripRow(const TripRow &t);
 void dragRow(const DragRow &r);
 int loadTrips(TripRow *rows, int max);
+// trip list / fault log for the web page (JSON arrays, newest first) and deleting rows
+String tripsJson(int max);
+String faultsJson(int max);
+bool delTrip(uint16_t id, uint16_t openId);  // its row in /trips.csv and its /log files (not the open trip's)
+void clearTrips(uint16_t keepId);     // every trip; keepId = the open trip (its files stay)
+bool delFault(const char *time, const char *event);  // one SET/CLEAR row (+ the PRE rows before it)
+void clearFaults();                   // the whole fault log
 #if !defined(VOTOL_HEADLESS) && !defined(VOTOL_S340) && !defined(VOTOL_P4C5)
 static const int DRAG_ROWS_MAX = 100;   // CYD: small RAM
 #else
