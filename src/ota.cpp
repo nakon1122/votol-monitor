@@ -98,7 +98,7 @@ static String field(const String &js, int from, const char *key) {
 static long get(WiFiClientSecure &c, const String &path) {
   c.setCACertBundle(CLOUD_CA_BUNDLE
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
-                    , sizeof(CLOUD_CA_BUNDLE)
+                    , CLOUD_CA_BUNDLE_LEN
 #endif
   );
   c.setTimeout(15);

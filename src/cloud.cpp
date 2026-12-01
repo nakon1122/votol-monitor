@@ -65,7 +65,7 @@ static int post(const char *action, const String &body, String *reply) {
     tls = new WiFiClientSecure();
     if (clockOk()) tls->setCACertBundle(CLOUD_CA_BUNDLE
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
-                                           , sizeof(CLOUD_CA_BUNDLE)
+                                           , CLOUD_CA_BUNDLE_LEN
 #endif
     );
     else tls->setInsecure();  // only until the clock is set (first seconds after boot)
