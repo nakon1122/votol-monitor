@@ -199,8 +199,10 @@ void begin(LiveFn live) {
     if (p.getBytes("canchk", &c, sizeof c) == sizeof c) { chk = c; learned = true; }
     p.end();
   }
-  pinMode(RS485_DE_PIN, OUTPUT);       // the RS485 port is not used: keep its driver off
-  digitalWrite(RS485_DE_PIN, LOW);
+  if (RS485_DE_PIN >= 0) {               // the RS485 port is not used: keep its driver off
+    pinMode(RS485_DE_PIN, OUTPUT);
+    digitalWrite(RS485_DE_PIN, LOW);
+  }
   mux = xSemaphoreCreateMutex();
   uint32_t cap = psramFound() ? 150000 : 3000;   // 150000 x 20 B = 3 MB of PSRAM (~25 min at 100 frames/s)
   Frame *b = (Frame *)(psramFound() ? ps_malloc(cap * sizeof(Frame)) : malloc(cap * sizeof(Frame)));

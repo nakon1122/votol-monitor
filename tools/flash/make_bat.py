@@ -14,6 +14,8 @@ BOARDS = [
      "SUCCESS. If the screen stays dark, press RST (or unplug and plug the USB cable)."),
     ("WSCAN", "esp32s3", "Waveshare ESP32-S3-RS485-CAN (VOTOL CAN listener)", "usb_reset", "default_reset",
      "SUCCESS. Unplug USB, connect CAN H/L and the 12V supply, then open the VOTOL-XXXX Wi-Fi."),
+    ("S3CAN", "esp32s3", "ESP32-S3 DevKitC-1 N16R8 + CAN module", "usb_reset", "default_reset",
+     "SUCCESS. Connect the CAN module (GPIO15/16) and the controller's CAN H/L, then open the VOTOL-XXXX Wi-Fi."),
     ("P4C5", "esp32p4", "KSDIY ESP32-P4C5 screen board", "usb_reset", "default_reset",
      "SUCCESS. If the screen stays dark, press RST (or unplug and plug the USB cable)."),
 ]

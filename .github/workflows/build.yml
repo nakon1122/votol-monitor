@@ -38,7 +38,7 @@ jobs:
         run: |
           set -o pipefail
           python tools/embed_web.py
-          pio run -e cyd35 -e esp32-s3 -e s3-40 -e cyd35-485 -e esp32-s3-485 -e s3-40-485 -e wscan 2>&1 | tee out/build.log
+          pio run -e cyd35 -e esp32-s3 -e s3-40 -e cyd35-485 -e esp32-s3-485 -e s3-40-485 -e wscan -e s3can 2>&1 | tee out/build.log
       - name: Make flash images
         run: |
           BOOT_APP0=$(find ~/.platformio/packages/framework-arduinoespressif32 -name boot_app0.bin | head -1)
@@ -79,6 +79,12 @@ jobs:
             --flash_mode keep --flash_freq 80m --flash_size 16MB \
             0x0 $WS/bootloader.bin 0x8000 $WS/partitions.bin 0xe000 "$BOOT_APP0" 0x10000 $WS/firmware.bin
           cp $WS/firmware.bin out/VOTOL_WSCAN_APP_UPDATE.bin
+          # ESP32-S3 DevKitC-1 N16R8 + CAN module
+          SC=.pio/build/s3can
+          python -m esptool --chip esp32s3 merge_bin -o out/VOTOL_S3CAN_INSTALL.bin \
+            --flash_mode keep --flash_freq 80m --flash_size 16MB \
+            0x0 $SC/bootloader.bin 0x8000 $SC/partitions.bin 0xe000 "$BOOT_APP0" 0x10000 $SC/firmware.bin
+          cp $SC/firmware.bin out/VOTOL_S3CAN_APP_UPDATE.bin
           cp "$BOOT_APP0" out/BOOT_APP0.bin
           grep -E "RAM:|Flash:" out/build.log > out/SIZES.txt || true
           (cd out && sha256sum *.bin > SHA256SUMS.txt)

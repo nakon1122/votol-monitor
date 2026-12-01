@@ -43,6 +43,23 @@
 #define SDMMC_D1 41
 #define SDMMC_D2 48
 #define SDMMC_D3 47
+#elif defined(VOTOL_WSCAN) && defined(VOTOL_S3CAN)
+// ---- ESP32-S3 DevKitC-1 N16R8 + CAN transceiver module (TJA1050 at 5 V, or SN65HVD230 at 3.3 V) ----
+// Same CAN firmware as the Waveshare board (VOTOL_WSCAN code), own board key.
+//   module TX/CTX <- GPIO15 (direct)
+//   module RX/CRX -> GPIO16: TJA1050 (5 V) through 1k in series + 2k to GND; SN65HVD230 direct
+//   CANH / CANL -> the controller's two CAN wires; TJA1050 VCC 5V, SN65HVD230 VCC 3V3
+// The serial (TTL) link stays on GPIO18/17 like the normal S3 build.
+#define VOTOL_BOARD "s3can"
+#define VOTOL_HEADLESS 1
+#define VOTOL_RX_PIN 18
+#define VOTOL_TX_PIN 17
+#define RS485_DE_PIN -1
+#define CAN_TX_PIN 15
+#define CAN_RX_PIN 16
+#define GPS_RX_PIN 4       // optional GPS TX -> GPIO4 (GPIO16 is CAN here)
+#define GPS_TX_PIN -1
+#define HAS_SD 0
 #elif defined(VOTOL_WSCAN)
 // ---- Waveshare ESP32-S3-RS485-CAN (no screen, isolated CAN + RS485, 7-36 V input, 16 MB, 8 MB PSRAM) ----
 // VOTOL EM-260 and up talk CAN: screw terminal CAN H / L -> the controller's two CAN wires.
