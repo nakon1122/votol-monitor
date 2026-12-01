@@ -17,21 +17,71 @@ BOARDS = [
 ]
 NAMES = {"default_reset": "Standard reset", "usb_reset": "USB reset"}
 
+FINDPY = r"""rem ---- Python: any Python 3 on this PC; none -> install Python 3.11 by itself (winget, no admin)
+set "PYEXE="
+set "PYARG="
+set "PYHOME=%LOCALAPPDATA%\Programs\Python\Python311\python.exe"
+py -3.11 --version >nul 2>&1
+if errorlevel 1 goto py2
+set "PYEXE=py"
+set "PYARG=-3.11"
+goto havepy
+:py2
+py -3 --version >nul 2>&1
+if errorlevel 1 goto py3
+set "PYEXE=py"
+set "PYARG=-3"
+goto havepy
+:py3
+python --version >nul 2>&1
+if errorlevel 1 goto py4
+set "PYEXE=python"
+goto havepy
+:py4
+if exist "%PYHOME%" goto pyhome
+echo.
+echo Python is not on this computer. Installing Python 3.11 now (one time, 1-3 minutes)...
+winget --version >nul 2>&1
+if errorlevel 1 goto nopy
+winget install -e --id Python.Python.3.11 --scope user --silent --accept-package-agreements --accept-source-agreements
+if not exist "%PYHOME%" goto nopy
+:pyhome
+set "PYEXE=%PYHOME%"
+:havepy
+"%PYEXE%" %PYARG% --version
+"%PYEXE%" %PYARG% -m pip install -q --disable-pip-version-check "esptool>=4.8.1,<5"
+if errorlevel 1 goto failed
+"""
+
 TEMPLATE = r"""@echo off
 setlocal
 cd /d "%~dp0"
 echo VOTOL Monitor{ed} - install on {title}
 echo This ERASES the board (settings, logs).
-py -3.11 --version
+rem ---- Python: any Python 3 on this PC; none -> install Python 3.11 by itself (winget, no admin)
+set "PYEXE=" & set "PYARG="
+py -3.11 --version >nul 2>&1 && (set "PYEXE=py" & set "PYARG=-3.11")
+if not defined PYEXE py -3 --version >nul 2>&1 && (set "PYEXE=py" & set "PYARG=-3")
+if not defined PYEXE python --version >nul 2>&1 && set "PYEXE=python"
+if not defined PYEXE if exist "%LOCALAPPDATA%\Programs\Python\Python311\python.exe" set "PYEXE=%LOCALAPPDATA%\Programs\Python\Python311\python.exe"
+if defined PYEXE goto havepy
+echo.
+echo Python is not on this computer. Installing Python 3.11 now (one time, 1-3 minutes)...
+winget --version >nul 2>&1
 if errorlevel 1 goto nopy
-py -3.11 -m pip install -q --disable-pip-version-check "esptool>=4.8.1,<5"
+winget install -e --id Python.Python.3.11 --scope user --silent --accept-package-agreements --accept-source-agreements
+if exist "%LOCALAPPDATA%\Programs\Python\Python311\python.exe" set "PYEXE=%LOCALAPPDATA%\Programs\Python\Python311\python.exe"
+if not defined PYEXE goto nopy
+:havepy
+"%PYEXE%" %PYARG% --version
+"%PYEXE%" %PYARG% -m pip install -q --disable-pip-version-check "esptool>=4.8.1,<5"
 if errorlevel 1 goto failed
 if not exist "{bin}" goto nofile
 if not exist "tools\find_port.py" goto manual
 
 rem ---- find the board's COM port by itself
 set "PF=%TEMP%\votol_port_%RANDOM%.txt"
-py -3.11 tools\find_port.py {chip} "%PF%"
+"%PYEXE%" %PYARG% tools\find_port.py {chip} "%PF%"
 if errorlevel 1 goto manual
 set /p VCOM=<"%PF%"
 del "%PF%" 2>nul
@@ -46,12 +96,12 @@ set JOB=write_flash --erase-all 0x0 "{bin}"
 
 echo.
 echo [1/3] {n1} into download mode...
-py -3.11 -m esptool --chip {chip} --port "%VCOM%" --baud 460800 --before {r1} --after hard_reset --connect-attempts 2 %JOB%
+"%PYEXE%" %PYARG% -m esptool --chip {chip} --port "%VCOM%" --baud 460800 --before {r1} --after hard_reset --connect-attempts 2 %JOB%
 if not errorlevel 1 goto ok
 
 echo.
 echo [2/3] {n2} into download mode...
-py -3.11 -m esptool --chip {chip} --port "%VCOM%" --baud 460800 --before {r2} --after hard_reset --connect-attempts 2 %JOB%
+"%PYEXE%" %PYARG% -m esptool --chip {chip} --port "%VCOM%" --baud 460800 --before {r2} --after hard_reset --connect-attempts 2 %JOB%
 if not errorlevel 1 goto ok
 
 echo.
@@ -65,7 +115,7 @@ echo    The new COM port is found by itself.
 echo ===================================================================
 set "OLD=%VCOM%"
 set "PF=%TEMP%\votol_port_%RANDOM%.txt"
-py -3.11 tools\find_port.py {chip} "%PF%" --new
+"%PYEXE%" %PYARG% tools\find_port.py {chip} "%PF%" --new
 if errorlevel 1 goto askagain
 set /p VCOM=<"%PF%"
 del "%PF%" 2>nul
@@ -74,7 +124,7 @@ goto flash3
 set /p VCOM=Enter the COM port (Enter = %OLD%):
 :flash3
 echo Board port: %VCOM%
-py -3.11 -m esptool --chip {chip} --port "%VCOM%" --baud 460800 --before no_reset --after hard_reset %JOB%
+"%PYEXE%" %PYARG% -m esptool --chip {chip} --port "%VCOM%" --baud 460800 --before no_reset --after hard_reset %JOB%
 if errorlevel 1 goto failed
 
 :ok
@@ -83,7 +133,9 @@ echo {success}
 pause
 exit /b 0
 :nopy
-echo Python 3.11 is not installed.
+echo Could not install Python by itself. Opening the download page:
+echo install Python 3.11 (tick "Add python.exe to PATH"), then run this file again.
+start "" "https://www.python.org/downloads/release/python-3119/"
 pause
 exit /b 1
 :nofile
@@ -92,6 +144,29 @@ pause
 exit /b 1
 :failed
 echo FAILED. Close Arduino IDE / serial monitors / browser flasher tabs and try another USB cable or port.
+pause
+exit /b 1
+"""
+
+
+LOG = r"""@echo off
+setlocal
+cd /d "%~dp0"
+echo VOTOL Monitor - record the start-up messages of the board (40 seconds)
+echo Plug in BOTH USB-C ports of the board if you can (two COM numbers in Device Manager).
+""" + FINDPY + r"""set /p VCOM=Enter COM port(s), separated by a space (e.g. COM26 COM25): 
+if not defined VCOM exit /b 1
+echo The board restarts by itself now. If nothing appears, press RST once.
+"%PYEXE%" %PYARG% tools\serial_log.py %VCOM%
+echo.
+echo Send the file p4_log.txt from this folder.
+pause
+exit /b 0
+:nopy
+echo Python is not installed: run one of the FLASH_*.bat files first (it installs Python).
+pause
+exit /b 1
+:failed
 pause
 exit /b 1
 """
@@ -113,6 +188,8 @@ def main(argv):
         with open(os.path.join(out, "FLASH_%s_WINDOWS.bat" % tag), "w", newline="\r\n") as f:
             f.write(text)
         print("FLASH_%s_WINDOWS.bat" % tag)
+    with open(os.path.join(out, "LOG_WINDOWS.bat"), "w", newline="\r\n") as f:
+        f.write(LOG)
 
 
 if __name__ == "__main__":
