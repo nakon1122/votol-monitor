@@ -12,4 +12,7 @@ int liveClients();
 void enable(bool on);
 void loop();
 const char *ssid();
+// a big download sent in pieces (chunked): fill() calls out(data, len) as often as it likes
+void addStream(const char *path, const char *type, const char *fileName,
+               void (*fill)(const std::function<void(const char *, size_t)> &out));
 }  // namespace web

@@ -1,6 +1,6 @@
 // Board wiring for the ESP32-3248S035 ("CYD 3.5", ST7796 + XPT2046).
 #pragma once
-#define VOTOL_FW "1.9.5"
+#define VOTOL_FW "1.9.6"
 // Smart BMS over Bluetooth is left out of the builds since 1.9.1 (the radio sharing made
 // Wi-Fi unstable); the code stays in the project (bms*.h/.cpp, ui_bms.inc) for later.
 #define VOTOL_NO_BMS 1
@@ -43,6 +43,22 @@
 #define SDMMC_D1 41
 #define SDMMC_D2 48
 #define SDMMC_D3 47
+#elif defined(VOTOL_WSCAN)
+// ---- Waveshare ESP32-S3-RS485-CAN (no screen, isolated CAN + RS485, 7-36 V input, 16 MB, 8 MB PSRAM) ----
+// VOTOL EM-260 and up talk CAN: screw terminal CAN H / L -> the controller's two CAN wires.
+// Power: VCC/GND terminal 7-36 V (bike 12 V after the key, 1-2 A fuse) OR the USB-C port, never both.
+// Step 1 (1.9.6): listens to the bus and records it (canspy.cpp); the UART link stays on the
+// unused RS485 port (GPIO17/18, driver held off with GPIO21 low).
+#define VOTOL_BOARD "wscan"
+#define VOTOL_HEADLESS 1
+#define VOTOL_RX_PIN 18
+#define VOTOL_TX_PIN 17
+#define RS485_DE_PIN 21
+#define CAN_TX_PIN 15
+#define CAN_RX_PIN 16
+#define GPS_RX_PIN 2       // SH1.0 connector GPIO2 (optional GPS)
+#define GPS_TX_PIN -1
+#define HAS_SD 0
 #elif defined(VOTOL_HEADLESS)
 // ---- ESP32-S3 DevKitC-1 (no screen, everything on the web page) ----
 //   VOTOL TX -> GPIO18   VOTOL RX <- GPIO17   GND - GND
@@ -83,6 +99,10 @@
 #define VOTOL_LINK_BAUD_IX 1   // 115200
 #define VOTOL_WRITE_LOCK 1     // read-only until the EM-260 parameter map is checked
 #define VOTOL_RAW_CAPTURE 1    // keeps the first bytes from the controller for /api/raw
+#elif defined(VOTOL_WSCAN)
+#define VOTOL_EDITION " CAN"
+#define VOTOL_BOARD_KEY VOTOL_BOARD
+#define VOTOL_LINK_BAUD_IX 0
 #else
 #define VOTOL_EDITION ""
 #define VOTOL_BOARD_KEY VOTOL_BOARD

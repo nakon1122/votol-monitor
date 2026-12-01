@@ -102,6 +102,16 @@ static void apiRoute() {
   String out = apiFn(srv.uri(), [](const char *k) { return srv.arg(k); }, code);
   srv.send(code, "application/json", out);
 }
+void addStream(const char *path, const char *type, const char *fileName,
+               void (*fill)(const std::function<void(const char *, size_t)> &out)) {
+  srv.on(path, [type, fileName, fill] {
+    srv.sendHeader("Content-Disposition", String("attachment; filename=\"") + fileName + "\"");
+    srv.setContentLength(CONTENT_LENGTH_UNKNOWN);
+    srv.send(200, type, "");
+    fill([](const char *d, size_t n) { srv.sendContent(d, n); });
+    srv.sendContent("");
+  });
+}
 void begin(ApiFn api, TimeFn time) {
   apiFn = api;
   setTime = time;

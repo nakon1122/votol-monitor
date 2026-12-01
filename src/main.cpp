@@ -14,6 +14,9 @@
 #include "link.h"
 #include "gps_sched.h"
 #include "logger.h"
+#ifdef VOTOL_WSCAN
+#include "canspy.h"
+#endif
 #include "ota.h"
 #include "ride.h"
 #include "ui.h"
@@ -506,6 +509,10 @@ static String liveJsonLocked() {
    .n("hz", S.hz).i("baud", S.baud).i("src", S.src).raw("gps", g.obj()).raw("trip", tr.obj()).n("odo", S.odoKm, 1)
    .t("fw", S.fw).b("sd", S.sd).i("freeKB", S.fsFreeKB).i("maxKmh", cfg.maxKmh).i("maxAmp", cfg.maxAmp)
    .i("dash", cfg.dash).raw("drag", d.obj())
+#ifdef VOTOL_WSCAN
+   .raw("can", canspy::brief())
+#endif
+   
    .raw("raw", String("[") + S.live.raw[0] + "," + S.live.raw[1] + "," + S.live.raw[2] + "]");  // unknown bytes 9/18/19
   return j.obj();
 }
@@ -1135,6 +1142,16 @@ static String api(const String &path, const std::function<String(const char *)> 
   } else if (path == "/api/clearfaults") { a.clearFaults = true; doActions(a); out = "{}"; }
   else if (path == "/api/newtrip") { a.newTrip = true; doActions(a); out = "{}"; }
   else if (path == "/api/trips") out = logger::tripsJson(60);
+#ifdef VOTOL_WSCAN
+  else if (path == "/api/can") out = canspy::json();
+  else if (path == "/api/can/set") {
+    if (arg("rate").length()) canspy::setRate(arg("rate").toInt());
+    if (arg("ack").length()) canspy::setAck(arg("ack") == "1");
+    if (arg("clear") == "yes") canspy::clear();
+    if (arg("mark").length()) canspy::mark(arg("mark").c_str());
+    out = canspy::json();
+  }
+#endif
 #ifdef VOTOL_RAW_CAPTURE
   else if (path == "/api/raw") { if (arg("clear") == "yes") vlink::rawClear(); out = vlink::rawText(); }
 #endif
@@ -1351,6 +1368,10 @@ void setup() {
   Serial1.setRxBufferSize(2048);
   Serial1.begin(GpsSched::BAUDS[0], SERIAL_8N1, GPS_RX_PIN, GPS_TX_PIN);
   web::begin(api, setClock);
+#ifdef VOTOL_WSCAN
+  canspy::begin();
+  web::addStream("/can.csv", "text/csv", "votol_can.csv", canspy::csv);
+#endif
   web::setLive([] { LOCK(); String o = liveJsonLocked(); UNLOCK(); return o; }, [] { return vlink::goodFrames(); });
   bootLog("web");
 #ifdef VOTOL_HEADLESS

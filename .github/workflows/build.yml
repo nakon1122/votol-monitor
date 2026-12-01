@@ -23,7 +23,8 @@ jobs:
            g++ -std=c++17 -Iinclude -o ride_test test/ride_test.cpp && ./ride_test && \
            g++ -std=c++17 -Iinclude -o swap_test test/swap_test.cpp && ./swap_test && \
            g++ -std=c++17 -Iinclude -o bms_test test/bms_test.cpp src/bms_defs.cpp && ./bms_test && \
-           g++ -std=c++17 -Itest/mock -Iinclude -o logger_test test/logger_test.cpp src/logger.cpp && ./logger_test) 2>&1 | tee out/TESTS.txt
+           g++ -std=c++17 -Itest/mock -Iinclude -o logger_test test/logger_test.cpp src/logger.cpp && ./logger_test && \
+           g++ -std=c++17 -Iinclude -o canlog_test test/canlog_test.cpp && ./canlog_test) 2>&1 | tee out/TESTS.txt
       - name: Render screen previews (real UI code)
         continue-on-error: true
         run: |
@@ -36,7 +37,7 @@ jobs:
         run: |
           set -o pipefail
           python tools/embed_web.py
-          pio run -e cyd35 -e esp32-s3 -e s3-40 -e cyd35-485 -e esp32-s3-485 -e s3-40-485 2>&1 | tee out/build.log
+          pio run -e cyd35 -e esp32-s3 -e s3-40 -e cyd35-485 -e esp32-s3-485 -e s3-40-485 -e wscan 2>&1 | tee out/build.log
       - name: Make flash images
         run: |
           BOOT_APP0=$(find ~/.platformio/packages/framework-arduinoespressif32 -name boot_app0.bin | head -1)
@@ -71,6 +72,12 @@ jobs:
             --flash_mode keep --flash_freq 80m --flash_size 16MB \
             0x0 $S40/bootloader.bin 0x8000 $S40/partitions.bin 0xe000 "$BOOT_APP0" 0x10000 $S40/firmware.bin
           cp $S40/firmware.bin out/VOTOL_S3_40_RS485_APP_UPDATE.bin
+          # Waveshare ESP32-S3-RS485-CAN (CAN listener)
+          WS=.pio/build/wscan
+          python -m esptool --chip esp32s3 merge_bin -o out/VOTOL_WSCAN_INSTALL.bin \
+            --flash_mode keep --flash_freq 80m --flash_size 16MB \
+            0x0 $WS/bootloader.bin 0x8000 $WS/partitions.bin 0xe000 "$BOOT_APP0" 0x10000 $WS/firmware.bin
+          cp $WS/firmware.bin out/VOTOL_WSCAN_APP_UPDATE.bin
           cp "$BOOT_APP0" out/BOOT_APP0.bin
           grep -E "RAM:|Flash:" out/build.log > out/SIZES.txt || true
           (cd out && sha256sum *.bin > SHA256SUMS.txt)
