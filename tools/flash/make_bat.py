@@ -12,6 +12,8 @@ BOARDS = [
      "SUCCESS. If nothing happens, press RST (or unplug and plug the USB cable)."),
     ("S3_40", "esp32s3", "ESP32-S3 4.0\" screen board (ES3C40P, 16 MB)", "usb_reset", "default_reset",
      "SUCCESS. If the screen stays dark, press RST (or unplug and plug the USB cable)."),
+    ("WSCAN", "esp32s3", "Waveshare ESP32-S3-RS485-CAN (VOTOL CAN listener)", "usb_reset", "default_reset",
+     "SUCCESS. Unplug USB, connect CAN H/L and the 12V supply, then open the VOTOL-XXXX Wi-Fi."),
     ("P4C5", "esp32p4", "KSDIY ESP32-P4C5 screen board", "usb_reset", "default_reset",
      "SUCCESS. If the screen stays dark, press RST (or unplug and plug the USB cable)."),
 ]
@@ -175,11 +177,14 @@ exit /b 1
 def main(argv):
     out = argv[1]
     rs = "--rs485" in argv
+    only = argv[argv.index("--only") + 1].split(",") if "--only" in argv else ["CYD35", "S3", "S3_40", "P4C5"]
     here = os.path.dirname(os.path.abspath(__file__))
     os.makedirs(os.path.join(out, "tools"), exist_ok=True)
     with open(os.path.join(here, "find_port.py"), "rb") as f:
         open(os.path.join(out, "tools", "find_port.py"), "wb").write(f.read())
     for key, chip, title, r1, r2, ok in BOARDS:
+        if key not in only:
+            continue
         tag = key + ("_RS485" if rs else "")
         text = TEMPLATE.format(ed=" RS485 (EM-260+)" if rs else "", title=title, chip=chip,
                                bin="firmware\\VOTOL_%s_INSTALL.bin" % tag, r1=r1, r2=r2,

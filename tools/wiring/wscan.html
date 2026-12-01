@@ -1,0 +1,69 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8"><style>
+body{margin:0;width:2000px;height:1180px;background:#fff;font-family:"Noto Sans Thai",sans-serif;color:#1d2228;position:relative}
+header{background:#141c26;color:#fff;padding:26px 50px 22px;display:flex;justify-content:space-between;align-items:flex-end}
+header h1{margin:0;font-size:36px;color:#FF6A1A}header p{margin:4px 0 0;font-size:20px;color:#d6dbe1}header span{font-size:19px;color:#aab3bd}
+svg{position:absolute;left:0;top:0}
+.bt{font:700 26px "Noto Sans Thai";fill:#1d2228}.bs{font:16px "Noto Sans Thai";fill:#5b6573}.tl{font:700 19px "Noto Sans Thai";fill:#1d2228}.w{fill:#fff}.mu{fill:#8a939e;font-weight:500;font-size:16px}
+.note{font:600 16px "Noto Sans Thai";fill:#4a5462}.sm{font:15px "Noto Sans Thai";fill:#c9d1da}
+.side{position:absolute;left:1420px;top:150px;width:540px}h2{font-size:24px;margin:0 0 10px}
+table{border-collapse:collapse;width:100%;font-size:16px}th{background:#141c26;color:#fff;text-align:left;padding:9px 10px;font-size:15px}td{padding:8px 10px;border-bottom:1px solid #e3e7ec}
+td i{display:inline-block;width:6px;height:22px;vertical-align:middle;margin-right:10px;border-radius:2px}.to{color:#1243a8;font-weight:700}.nt{color:#5b6573;font-size:14px}
+h3{color:#d32f2f;font-size:22px;margin:22px 0 8px}ul{margin:0;padding-left:22px;font-size:16px;line-height:1.55}li::marker{color:#d32f2f}
+</style></head><body>
+<header><div><h1>Waveshare ESP32-S3-RS485-CAN · ต่อกล่อง VOTOL รุ่น CAN</h1><p>กล่อง EM-260 ขึ้นไปที่จูนผ่านดองเกิล USBTOCAN · เฟิร์มแวร์ฟังและบันทึก CAN</p></div><span>VOTOL Monitor CAN · เฟิร์มแวร์ 1.9.6</span></header>
+<svg width="2000" height="1180" viewBox="0 0 2000 1180">
+<!-- controller -->
+<rect x="60" y="200" width="380" height="330" rx="18" fill="#F4F6F9" stroke="#5b6573" stroke-width="3"/>
+<text x="82" y="244" class="bt">กล่อง VOTOL</text><text x="82" y="274" class="bs">EM-260 ขึ้นไป · ปลั๊กสายจูน 2 เส้น (CAN)</text>
+<text x="82" y="302" class="bs">(ปลั๊กขาวที่เคยเสียบดองเกิล)</text>
+<circle cx="440" cy="370" r="10" fill="#E3A93B" stroke="#3a4250" stroke-width="2"/><text x="426" y="377" class="tl" text-anchor="end">CAN H</text>
+<circle cx="440" cy="450" r="10" fill="#E3A93B" stroke="#3a4250" stroke-width="2"/><text x="426" y="457" class="tl" text-anchor="end">CAN L</text>
+<!-- wires to board -->
+<path d="M440,370 L760,370 L760,330 L1060,330" fill="none" stroke="#111" stroke-width="11" opacity=".18"/><path d="M440,370 L760,370 L760,330 L1060,330" fill="none" stroke="#E65100" stroke-width="7" stroke-linejoin="round"/>
+<path d="M440,450 L800,450 L800,390 L1060,390" fill="none" stroke="#111" stroke-width="11" opacity=".18"/><path d="M440,450 L800,450 L800,390 L1060,390" fill="none" stroke="#1565C0" stroke-width="7" stroke-linejoin="round"/>
+<!-- optional dongle branch -->
+<path d="M600,370 L600,700 L640,700" fill="none" stroke="#E65100" stroke-width="5" stroke-dasharray="14 9"/><path d="M660,450 L660,760 L700,760" fill="none" stroke="#1565C0" stroke-width="5" stroke-dasharray="14 9"/>
+<circle cx="600" cy="370" r="11" fill="#1d2228" stroke="#fff" stroke-width="3"/><circle cx="660" cy="450" r="11" fill="#1d2228" stroke="#fff" stroke-width="3"/>
+<rect x="640" y="640" width="330" height="190" rx="16" fill="#e9f6ee" stroke="#2E7D32" stroke-width="3" stroke-dasharray="10 6"/>
+<text x="660" y="676" class="bt" style="font-size:22px">ดองเกิล USBTOCAN (ไม่บังคับ)</text><text x="660" y="704" class="bs">พ่วงสายเดียวกัน ตอนอยากจับคำสั่ง</text><text x="660" y="728" class="bs">จากโปรแกรม PC (ช่อง H และ L)</text>
+<text x="720" y="767" class="tl" style="font-size:16px">ช่อง H ← สาย H · ช่อง L ← สาย L</text>
+<!-- 12V -->
+<rect x="60" y="640" width="380" height="190" rx="18" fill="#F4F6F9" stroke="#5b6573" stroke-width="3"/>
+<text x="82" y="684" class="bt">ไฟ 12V รถ (หลังกุญแจ)</text><text x="82" y="712" class="bs">ผ่านฟิวส์ 1–2A</text>
+<circle cx="440" cy="740" r="10" fill="#E3A93B" stroke="#3a4250" stroke-width="2"/><text x="426" y="747" class="tl" text-anchor="end">+12V</text>
+<circle cx="440" cy="800" r="10" fill="#E3A93B" stroke="#3a4250" stroke-width="2"/><text x="426" y="807" class="tl" text-anchor="end">GND (−)</text>
+<path d="M440,740 L540,740 L540,930 L1010,930 L1010,560 L1060,560" fill="none" stroke="#E53935" stroke-width="7" stroke-linejoin="round"/>
+<path d="M440,800 L500,800 L500,980 L1030,980 L1030,620 L1060,620" fill="none" stroke="#1d2228" stroke-width="7" stroke-linejoin="round"/>
+<!-- waveshare box -->
+<rect x="1060" y="220" width="300" height="480" rx="20" fill="#eef0f2" stroke="#8a939e" stroke-width="3"/>
+<rect x="1085" y="250" width="250" height="420" rx="10" fill="#141c26"/>
+<text x="1210" y="282" class="bt w" text-anchor="middle" style="font-size:22px">WAVESHARE</text><text x="1210" y="304" class="sm" text-anchor="middle">ESP32-S3-RS485-CAN</text>
+<g font-family="Noto Sans Thai" font-weight="700" font-size="17" fill="#fff">
+<circle cx="1060" cy="330" r="13" fill="#7CB342"/><text x="1100" y="342">CAN H</text>
+<circle cx="1060" cy="390" r="13" fill="#7CB342"/><text x="1100" y="396">CAN L</text>
+<circle cx="1060" cy="450" r="13" fill="#9aa3ad"/><text x="1100" y="456" fill="#aeb6c0" font-weight="500">RS485 A+ (ไม่ใช้)</text>
+<circle cx="1060" cy="500" r="13" fill="#9aa3ad"/><text x="1100" y="506" fill="#aeb6c0" font-weight="500">RS485 B− (ไม่ใช้)</text>
+<circle cx="1060" cy="560" r="13" fill="#7CB342"/><text x="1100" y="566">VCC 7–36V</text>
+<circle cx="1060" cy="620" r="13" fill="#7CB342"/><text x="1100" y="626">GND</text></g>
+<rect x="1180" y="690" width="60" height="26" rx="5" fill="#9aa3ad"/><text x="1210" y="748" class="note" text-anchor="middle">USB-C (แฟลช)</text>
+<text x="1210" y="790" class="note" text-anchor="middle">ชื่อขั้วดูจากสติกเกอร์บนฝากล่อง</text>
+</svg>
+<div class="side"><h2>ตารางต่อสาย</h2>
+<table><tr><th>จาก</th><th>เข้าบอร์ด Waveshare</th><th>หมายเหตุ</th></tr>
+<tr><td><i style="background:#E65100"></i>กล่อง CAN H</td><td class="to">ขั้ว H (CAN)</td><td class="nt">เส้นที่ดองเกิลเสียบช่อง H</td></tr>
+<tr><td><i style="background:#1565C0"></i>กล่อง CAN L</td><td class="to">ขั้ว L (CAN)</td><td class="nt">เส้นที่ดองเกิลเสียบช่อง L</td></tr>
+<tr><td><i style="background:#E53935"></i>+12V หลังกุญแจ</td><td class="to">VCC (7–36V)</td><td class="nt">ผ่านฟิวส์ 1–2A</td></tr>
+<tr><td><i style="background:#1d2228"></i>GND รถ</td><td class="to">GND</td><td class="nt"></td></tr>
+<tr><td><i style="background:#9aa3ad"></i>RS485 A+ / B−</td><td class="to">ไม่ต้องต่อ</td><td class="nt"></td></tr></table>
+<h3>ข้อควรระวัง</h3><ul>
+<li>จ่ายไฟทางเดียว: ขั้ว VCC/GND <b>หรือ</b> USB-C ห้ามพร้อมกัน · ตอนแฟลชให้ถอดไฟรถออก</li>
+<li>H ต่อ H, L ต่อ L · ถ้าสลับกัน หน้า CAN จะขึ้น "ไม่มีสัญญาณ" ไม่เสียหาย สลับแล้วลองใหม่</li>
+<li>ไม่ต้องใส่จั๊มเปอร์ 120Ω ก่อน · ถ้าฟังแล้วไม่เจอข้อมูลเลย ค่อยเสียบจั๊มเปอร์ H1 (CAN 120Ω)</li>
+<li>เฟิร์มแวร์นี้ <b>ฟังอย่างเดียว</b> ไม่ส่งข้อมูลเข้ากล่อง ขับรถได้ปกติ</li>
+<li>ถ้ากล่องอยู่ตัวเดียวบนสาย (ไม่มีดองเกิล/จอเดิม) แล้วไม่ขึ้นข้อมูล ลองเปิด "ACK" ในหน้า CAN</li></ul>
+<h3 style="color:#1d2228">วิธีเก็บข้อมูล</h3><ul style="list-style:decimal">
+<li>เปิดกุญแจ → มือถือต่อ Wi-Fi VOTOL-XXXX → แท็บ CAN</li>
+<li>รอขึ้น "กำลังฟัง" กดหมุดก่อน แล้วบิดคันเร่ง / ปล่อย / เบรก</li>
+<li>พ่วงดองเกิล เปิดโปรแกรม PC กด "หมุด: เปิดโปรแกรม PC" แล้วอ่านค่า + ดูหน้า realtime</li>
+<li>กด "ดาวน์โหลด CSV" แล้วส่งไฟล์ให้ผู้พัฒนา</li></ul></div>
+</body></html>
