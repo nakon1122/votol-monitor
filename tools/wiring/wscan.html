@@ -10,7 +10,7 @@ table{border-collapse:collapse;width:100%;font-size:16px}th{background:#141c26;c
 td i{display:inline-block;width:6px;height:22px;vertical-align:middle;margin-right:10px;border-radius:2px}.to{color:#1243a8;font-weight:700}.nt{color:#5b6573;font-size:14px}
 h3{color:#d32f2f;font-size:22px;margin:22px 0 8px}ul{margin:0;padding-left:22px;font-size:16px;line-height:1.55}li::marker{color:#d32f2f}
 </style></head><body>
-<header><div><h1>Waveshare ESP32-S3-RS485-CAN · ต่อกล่อง VOTOL รุ่น CAN</h1><p>กล่อง EM-260 ขึ้นไปที่จูนผ่านดองเกิล USBTOCAN · เฟิร์มแวร์ฟังและบันทึก CAN</p></div><span>VOTOL Monitor CAN · เฟิร์มแวร์ 1.9.6</span></header>
+<header><div><h1>Waveshare ESP32-S3-RS485-CAN · ต่อกล่อง VOTOL รุ่น CAN</h1><p>กล่อง EM-260 ขึ้นไปที่จูนผ่านดองเกิล USBTOCAN · หน้าปัด / ทริป / log ผ่าน CAN + บันทึก CAN</p></div><span>VOTOL Monitor CAN · เฟิร์มแวร์ 1.9.7</span></header>
 <svg width="2000" height="1180" viewBox="0 0 2000 1180">
 <!-- controller -->
 <rect x="60" y="200" width="380" height="330" rx="18" fill="#F4F6F9" stroke="#5b6573" stroke-width="3"/>
@@ -59,8 +59,8 @@ h3{color:#d32f2f;font-size:22px;margin:22px 0 8px}ul{margin:0;padding-left:22px;
 <li>จ่ายไฟทางเดียว: ขั้ว VCC/GND <b>หรือ</b> USB-C ห้ามพร้อมกัน · ตอนแฟลชให้ถอดไฟรถออก</li>
 <li>H ต่อ H, L ต่อ L · ถ้าสลับกัน หน้า CAN จะขึ้น "ไม่มีสัญญาณ" ไม่เสียหาย สลับแล้วลองใหม่</li>
 <li>ไม่ต้องใส่จั๊มเปอร์ 120Ω ก่อน · ถ้าฟังแล้วไม่เจอข้อมูลเลย ค่อยเสียบจั๊มเปอร์ H1 (CAN 120Ω)</li>
-<li>เฟิร์มแวร์นี้ <b>ฟังอย่างเดียว</b> ไม่ส่งข้อมูลเข้ากล่อง ขับรถได้ปกติ</li>
-<li>ถ้ากล่องอยู่ตัวเดียวบนสาย (ไม่มีดองเกิล/จอเดิม) แล้วไม่ขึ้นข้อมูล ลองเปิด "ACK" ในหน้า CAN</li></ul>
+<li>บอร์ดส่งแค่คำสั่ง <b>ขอค่าสด</b> แบบเดียวกับดองเกิล ไม่เปลี่ยนค่าในกล่อง · ตอนใช้โปรแกรม PC ให้กด "ขอค่าสด: ปิด" ในแท็บ CAN</li>
+<li>ถ้ากล่องไม่ตอบ: พ่วงดองเกิลแล้วกดอ่านค่าในโปรแกรม PC 1 ครั้ง บอร์ดจะจำค่าตรวจสอบจากดองเกิลเอง</li></ul>
 <h3 style="color:#1d2228">วิธีเก็บข้อมูล</h3><ul style="list-style:decimal">
 <li>เปิดกุญแจ → มือถือต่อ Wi-Fi VOTOL-XXXX → แท็บ CAN</li>
 <li>รอขึ้น "กำลังฟัง" กดหมุดก่อน แล้วบิดคันเร่ง / ปล่อย / เบรก</li>
