@@ -20,7 +20,7 @@ using namespace votol;
 
 static HardwareSerial &U = Serial2;
 static const uint32_t BAUDS[3] = {9600, 115200, 256000};
-static int baudIx = 0;
+static int baudIx = VOTOL_LINK_BAUD_IX;
 static LiveFn onLive;
 static ParamsFn onParams;
 static WriteFn onWrite;
@@ -78,13 +78,83 @@ static void sendGpsConfig(int hz) {
   while (U.available()) U.read();
 }
 
+#ifdef VOTOL_RAW_CAPTURE
+// The first bytes after start-up, both ways, for checking an unknown controller:
+// records [dir 'T'/'R'][len][ms u32][data...], read as text through rawText().
+#if defined(VOTOL_HEADLESS) || defined(VOTOL_S340) || defined(VOTOL_P4C5)
+static const size_t RAW_CAP = 16384;
+#else
+static const size_t RAW_CAP = 6144;
+#endif
+static uint8_t *rawBuf = nullptr;
+static volatile size_t rawN = 0;
+static void rawAdd(char dir, const uint8_t *d, size_t n) {
+  if (!rawBuf) rawBuf = (uint8_t *)malloc(RAW_CAP);
+  if (!rawBuf) return;
+  while (n) {
+    size_t k = n > 200 ? 200 : n;
+    if (rawN + 6 + k > RAW_CAP) return;
+    uint8_t *p = rawBuf + rawN;
+    uint32_t ms = millis();
+    p[0] = dir; p[1] = k; memcpy(p + 2, &ms, 4); memcpy(p + 6, d, k);
+    rawN += 6 + k; d += k; n -= k;
+  }
+}
+static volatile bool rawRestart = false;
+void rawClear() { rawRestart = true; }
+String rawText() {
+  String o = "VOTOL Monitor " VOTOL_FW VOTOL_EDITION " raw capture, baud ";
+  o += BAUDS[baudIx]; o += ", "; o += (unsigned)rawN; o += " / "; o += (unsigned)RAW_CAP; o += " bytes\n";
+  size_t n = rawN, i = 0;
+  while (rawBuf && i + 6 <= n) {
+    uint8_t len = rawBuf[i + 1]; uint32_t ms; memcpy(&ms, rawBuf + i + 2, 4);
+    if (i + 6 + len > n) break;
+    char h[16]; snprintf(h, sizeof h, "%9lu %c", (unsigned long)ms, rawBuf[i] == 'T' ? 'T' : 'R');
+    o += h;
+    for (int k = 0; k < len; k++) { char b[4]; snprintf(b, sizeof b, " %02X", rawBuf[i + 6 + k]); o += b; }
+    o += '\n';
+    i += 6 + len;
+  }
+  return o;
+}
+static void sendFrame(const uint8_t *f) { rawAdd('T', f, FRAME_LEN); U.write(f, FRAME_LEN); U.flush(); }
+#else
 static void sendFrame(const uint8_t *f) { U.write(f, FRAME_LEN); U.flush(); }
+#endif
 
 // Read bytes for up to `ms`; returns the kind of the last frame handled when
 // stopAt matched, else K_NONE.
 static Kind pump(uint32_t ms, Kind stopAt) {
   uint32_t t0 = millis();
   while (millis() - t0 < ms) {
+#ifdef VOTOL_RAW_CAPTURE
+    if (rawRestart) { rawRestart = false; rawN = 0; }
+    {
+      int av = U.available();
+      if (av > 0) {   // copy what came in, then hand the same bytes to the framer
+        uint8_t tmp[256];
+        int k = U.read(tmp, av > (int)sizeof tmp ? (int)sizeof tmp : av);
+        if (k > 0) rawAdd('R', tmp, k);
+        for (int b = 0; b < k; b++) {
+          if (!fr.push(tmp[b])) continue;
+          lastAny = millis();
+          Kind kd = kindOf(fr.buf);
+          if (kd == K_LIVE) {
+            Live d;
+            parseLive(fr.buf, d);
+            lastRpm = d.rpm;
+            lastLive = millis();
+            hzCount++;
+            LiveItem it{d, lastLive};
+            if (xQueueSend(liveQ, &it, 0) != pdTRUE) { LiveItem old; xQueueReceive(liveQ, &old, 0); xQueueSend(liveQ, &it, 0); }
+          } else if (kd == K_PARAM) img.storePage(fr.buf);
+          else if (kd == K_WRITE_ACK) ackPN = true;
+          if (kd == stopAt || (stopAt == K_PARAM && img.complete())) return kd;
+        }
+        continue;
+      }
+    }
+#endif
     while (U.available()) {
       if (!fr.push((uint8_t)U.read())) continue;
       lastAny = millis();

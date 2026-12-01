@@ -1,6 +1,6 @@
 // Board wiring for the ESP32-3248S035 ("CYD 3.5", ST7796 + XPT2046).
 #pragma once
-#define VOTOL_FW "1.9.4"
+#define VOTOL_FW "1.9.5"
 // Smart BMS over Bluetooth is left out of the builds since 1.9.1 (the radio sharing made
 // Wi-Fi unstable); the code stays in the project (bms*.h/.cpp, ui_bms.inc) for later.
 #define VOTOL_NO_BMS 1
@@ -11,6 +11,8 @@
 //   top row:    DAC  GND  IO50 IO48 IO46 IO45 IO27 IO29 GND  RS485-B
 //   bottom row: 5V   3V3  IO49 IO47 GND  IO26 IO28 IO30 GND  RS485-A
 // VOTOL TX -> IO48, VOTOL RX <- IO47 (+ GPS RX), GND; GPS TX -> IO46, GPS VCC 3V3
+// RS485 edition: an external auto-direction module on IO48/IO47 (the on-board RS485-A/B
+// transceiver's GPIOs are not known yet)
 #define VOTOL_BOARD "p4c5"
 #define VOTOL_RX_PIN 48
 #define VOTOL_TX_PIN 47
@@ -68,6 +70,23 @@
 #define SD_SCK 18
 #define SD_MISO 19
 #define SD_MOSI 23
+#endif
+
+// RS485 edition (VOTOL EM-260 and up: programming port is RS485 at 115200 baud).
+// Same wiring pins as above, through a 3.3 V TTL<->RS485 module with automatic
+// direction (MAX3485 / SP3485 "auto flow": VCC GND TXD RXD A B, no DE/RE pin):
+//   module TXD -> VOTOL_RX_PIN, module RXD <- VOTOL_TX_PIN, VCC 3V3, GND, A/B -> controller A/B.
+// Its own update channel (board key + "_485"), so the two editions never install over each other.
+#ifdef VOTOL_RS485
+#define VOTOL_EDITION " RS485"
+#define VOTOL_BOARD_KEY VOTOL_BOARD "_485"
+#define VOTOL_LINK_BAUD_IX 1   // 115200
+#define VOTOL_WRITE_LOCK 1     // read-only until the EM-260 parameter map is checked
+#define VOTOL_RAW_CAPTURE 1    // keeps the first bytes from the controller for /api/raw
+#else
+#define VOTOL_EDITION ""
+#define VOTOL_BOARD_KEY VOTOL_BOARD
+#define VOTOL_LINK_BAUD_IX 0   // 9600
 #endif
 
 // Web page / CSV download over the board's own Wi-Fi hotspot.

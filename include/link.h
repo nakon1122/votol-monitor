@@ -2,6 +2,10 @@
 #pragma once
 #include <stdint.h>
 #include "votol_proto.h"
+#include "config.h"
+#ifdef VOTOL_RAW_CAPTURE
+#include <WString.h>
+#endif
 
 namespace vlink {
 // Called from the link task for every live frame (ms = millis() when received).
@@ -13,6 +17,10 @@ typedef void (*WriteFn)(bool ok, const char *msg);
 
 void begin(LiveFn live, ParamsFn params, WriteFn write);
 void requestRead();
+#ifdef VOTOL_RAW_CAPTURE
+String rawText();  // first bytes after start-up, both ways (RS485 edition)
+void rawClear();
+#endif
 // Writes all 7 pages of img. Refused (WriteFn called with ok=false) when the
 // motor turns or the parameters were never read in this session.
 void requestWrite(const uint8_t *img);

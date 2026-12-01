@@ -29,7 +29,7 @@ jobs:
           set -o pipefail
           mkdir -p out
           python tools/embed_web.py
-          pio run -e p4c5 2>&1 | tee out/build_p4.log
+          pio run -e p4c5 -e p4c5-485 2>&1 | tee out/build_p4.log
       - name: Make flash images
         if: success()
         run: |
@@ -40,6 +40,11 @@ jobs:
             --flash-mode keep --flash-freq keep --flash-size 16MB \
             0x2000 $B/bootloader.bin 0x8000 $B/partitions.bin 0xe000 "$BOOT_APP0" 0x10000 $B/firmware.bin
           cp $B/firmware.bin out/VOTOL_P4C5_APP_UPDATE.bin
+          B=.pio/build/p4c5-485
+          python -m esptool --chip esp32p4 merge-bin -o out/VOTOL_P4C5_RS485_INSTALL.bin \
+            --flash-mode keep --flash-freq keep --flash-size 16MB \
+            0x2000 $B/bootloader.bin 0x8000 $B/partitions.bin 0xe000 "$BOOT_APP0" 0x10000 $B/firmware.bin
+          cp $B/firmware.bin out/VOTOL_P4C5_RS485_APP_UPDATE.bin
           cp "$BOOT_APP0" out/BOOT_APP0.bin
           grep -E "RAM:|Flash:" out/build_p4.log > out/SIZES.txt || true
           (cd out && sha256sum *.bin > SHA256SUMS.txt)

@@ -22,7 +22,8 @@ jobs:
           (g++ -std=c++17 -Iinclude -o proto_test test/proto_test.cpp && ./proto_test && \
            g++ -std=c++17 -Iinclude -o ride_test test/ride_test.cpp && ./ride_test && \
            g++ -std=c++17 -Iinclude -o swap_test test/swap_test.cpp && ./swap_test && \
-           g++ -std=c++17 -Iinclude -o bms_test test/bms_test.cpp src/bms_defs.cpp && ./bms_test) 2>&1 | tee out/TESTS.txt
+           g++ -std=c++17 -Iinclude -o bms_test test/bms_test.cpp src/bms_defs.cpp && ./bms_test && \
+           g++ -std=c++17 -Itest/mock -Iinclude -o logger_test test/logger_test.cpp src/logger.cpp && ./logger_test) 2>&1 | tee out/TESTS.txt
       - name: Render screen previews (real UI code)
         continue-on-error: true
         run: |
@@ -30,12 +31,12 @@ jobs:
           mkdir -p out/screens
           python tools/render_screens.py 2>&1 | tee out/render.log
           cp assets/screens/*.png out/screens/
-      - name: Build (CYD 3.5 + ESP32-S3 + S3 4.0")
+      - name: Build (CYD 3.5 + ESP32-S3 + S3 4.0", normal + RS485 editions)
         if: always()
         run: |
           set -o pipefail
           python tools/embed_web.py
-          pio run -e cyd35 -e esp32-s3 -e s3-40 2>&1 | tee out/build.log
+          pio run -e cyd35 -e esp32-s3 -e s3-40 -e cyd35-485 -e esp32-s3-485 -e s3-40-485 2>&1 | tee out/build.log
       - name: Make flash images
         run: |
           BOOT_APP0=$(find ~/.platformio/packages/framework-arduinoespressif32 -name boot_app0.bin | head -1)
@@ -54,6 +55,22 @@ jobs:
             --flash_mode keep --flash_freq 80m --flash_size 16MB \
             0x0 $S40/bootloader.bin 0x8000 $S40/partitions.bin 0xe000 "$BOOT_APP0" 0x10000 $S40/firmware.bin
           cp $S40/firmware.bin out/VOTOL_S3_40_APP_UPDATE.bin
+          # RS485 edition: same layouts, _RS485 file names
+          B=.pio/build/cyd35-485
+          python -m esptool --chip esp32 merge_bin -o out/VOTOL_CYD35_RS485_INSTALL.bin \
+            --flash_mode dio --flash_freq 40m --flash_size 4MB \
+            0x1000 $B/bootloader.bin 0x8000 $B/partitions.bin 0xe000 "$BOOT_APP0" 0x10000 $B/firmware.bin
+          cp $B/firmware.bin out/VOTOL_CYD35_RS485_APP_UPDATE.bin
+          S3=.pio/build/esp32-s3-485
+          python -m esptool --chip esp32s3 merge_bin -o out/VOTOL_S3_RS485_INSTALL.bin \
+            --flash_mode dio --flash_freq 80m --flash_size 8MB \
+            0x0 $S3/bootloader.bin 0x8000 $S3/partitions.bin 0xe000 "$BOOT_APP0" 0x10000 $S3/firmware.bin
+          cp $S3/firmware.bin out/VOTOL_S3_RS485_APP_UPDATE.bin
+          S40=.pio/build/s3-40-485
+          python -m esptool --chip esp32s3 merge_bin -o out/VOTOL_S3_40_RS485_INSTALL.bin \
+            --flash_mode keep --flash_freq 80m --flash_size 16MB \
+            0x0 $S40/bootloader.bin 0x8000 $S40/partitions.bin 0xe000 "$BOOT_APP0" 0x10000 $S40/firmware.bin
+          cp $S40/firmware.bin out/VOTOL_S3_40_RS485_APP_UPDATE.bin
           cp "$BOOT_APP0" out/BOOT_APP0.bin
           grep -E "RAM:|Flash:" out/build.log > out/SIZES.txt || true
           (cd out && sha256sum *.bin > SHA256SUMS.txt)

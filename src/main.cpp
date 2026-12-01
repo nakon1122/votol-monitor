@@ -552,7 +552,11 @@ static String paramsJson() {
   J j;
   j.b("have", have).b("busy", S.busy).t("when", S.paramsWhen).i("sum", have ? S.params.checkSum() : 0)
    .t("msg", S.msg).i("kind", S.msgKind).b("stopped", S.linked && S.live.rpm == 0).b("linked", S.linked)
-   .i("lastBackup", S.backupN ? S.backups[0].id : 0).raw("fields", fl + "]");
+   .i("lastBackup", S.backupN ? S.backups[0].id : 0).raw("fields", fl + "]")
+#ifdef VOTOL_WRITE_LOCK
+   .b("wlock", true)
+#endif
+   ;
   return j.obj();
 }
 // Parameter snapshot for the cloud tune page (sent as a "params" event). Compact arrays keep it small:
@@ -896,12 +900,12 @@ static void cloudPayload(String &o, int &rpm, bool &moving) {
   moving = rpm != 0 || drag.state == ride::DragTimer::RUN;
   char b[640];
   snprintf(b, sizeof b,
-           "{\"firmware\":\"" VOTOL_FW "\",\"board\":\"%s\",\"controller_online\":%s,\"wifi_online\":true,\"wifi_rssi\":%d,"
+           "{\"firmware\":\"" VOTOL_FW VOTOL_EDITION "\",\"board\":\"%s\",\"controller_online\":%s,\"wifi_online\":true,\"wifi_rssi\":%d,"
            "\"uart_baud\":%lu,\"uart_hz\":%.1f,\"valid_frames\":%lu,\"bad_frames\":%lu,"
            "\"speed_kmh\":%.1f,\"voltage\":%.1f,\"current\":%.1f,\"power_kw\":%.2f,\"soc\":%d,"
            "\"controller_temp_c\":%d,\"motor_temp_c\":%d,\"fault_mask\":%lu,\"gear\":\"%c\","
            "\"gps\":{\"fix\":%s,\"sats\":%d},\"hotspot_clients\":%d,\"uptime_s\":%lu,",
-           VOTOL_BOARD,
+           VOTOL_BOARD_KEY,
            ctl ? "true" : "false", net::rssi(), (unsigned long)S.baud, S.hz, (unsigned long)S.frames, (unsigned long)S.errors,
            S.speedOk ? S.kmh : 0.0f, ctl ? S.live.volt : 0.0f, ctl ? S.live.amp : 0.0f, ctl ? S.kw : 0.0f, S.soc,
            ctl ? S.live.tCtrl : 0, ctl ? S.live.tMotor : 0, (unsigned long)(ctl ? S.live.faults : 0),
@@ -1131,6 +1135,9 @@ static String api(const String &path, const std::function<String(const char *)> 
   } else if (path == "/api/clearfaults") { a.clearFaults = true; doActions(a); out = "{}"; }
   else if (path == "/api/newtrip") { a.newTrip = true; doActions(a); out = "{}"; }
   else if (path == "/api/trips") out = logger::tripsJson(60);
+#ifdef VOTOL_RAW_CAPTURE
+  else if (path == "/api/raw") { if (arg("clear") == "yes") vlink::rawClear(); out = vlink::rawText(); }
+#endif
   else if (path == "/api/faultlog") out = logger::faultsJson(60);
   else if (path == "/api/trip/del") {
     if (arg("all") == "yes") logger::clearTrips(tripOpen ? tripId : 0);
@@ -1319,7 +1326,7 @@ void setup() {
   displayBegin();
   bootLog("display");
   displayBacklight(cfg.backlight);
-  S.fw = "VOTOL Monitor " VOTOL_FW;
+  S.fw = "VOTOL Monitor " VOTOL_FW VOTOL_EDITION;
   S.drag = &drag;
   ui::go(PG_BOOT);
   ui::draw(displayGfx(), S, cfg);
@@ -1351,7 +1358,7 @@ void setup() {
 #endif
   net::begin(cfg.wifi);
   bootLog("wifi");
-  ota::begin(VOTOL_BOARD, updateGuard);
+  ota::begin(VOTOL_BOARD_KEY, updateGuard);
   bootLog("ota");
   web::enable(cfg.wifi);
   cloud::begin(cloudPayload, cloudCmd);
@@ -1379,7 +1386,11 @@ static bool touchDown = false;
 
 static void doActions(UiActions &a) {
   if (a.readParams) { S.busy = true; S.msg[0] = 0; vlink::requestRead(); }
+#ifdef VOTOL_WRITE_LOCK
+  if (a.writeParams) { snprintf(S.msg, sizeof S.msg, "RS485 edition: writing locked for now"); S.msgKind = 2; }
+#else
   if (a.writeParams) { S.busy = true; snprintf(S.msg, sizeof S.msg, "Writing..."); S.msgKind = 0; vlink::requestWrite(S.edit); }
+#endif
   if (a.clearFaults) vlink::requestClearFaults();
   if (a.restoreBackup >= 0) {
     if (logger::loadBackup(a.restoreBackup, S.edit)) snprintf(S.msg, sizeof S.msg, "Backup #%d loaded", a.restoreBackup);
