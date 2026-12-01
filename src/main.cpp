@@ -1149,6 +1149,7 @@ static String api(const String &path, const std::function<String(const char *)> 
     if (arg("ack").length()) canspy::setAck(arg("ack") == "1");
     if (arg("clear") == "yes") canspy::clear();
     if (arg("mark").length()) canspy::mark(arg("mark").c_str());
+    if (arg("poll").length()) canspy::setPoll(arg("poll") == "1");
     out = canspy::json();
   }
 #endif
@@ -1369,7 +1370,7 @@ void setup() {
   Serial1.begin(GpsSched::BAUDS[0], SERIAL_8N1, GPS_RX_PIN, GPS_TX_PIN);
   web::begin(api, setClock);
 #ifdef VOTOL_WSCAN
-  canspy::begin();
+  canspy::begin(onLive);
   web::addStream("/can.csv", "text/csv", "votol_can.csv", canspy::csv);
 #endif
   web::setLive([] { LOCK(); String o = liveJsonLocked(); UNLOCK(); return o; }, [] { return vlink::goodFrames(); });
@@ -1408,7 +1409,7 @@ static bool touchDown = false;
 static void doActions(UiActions &a) {
   if (a.readParams) { S.busy = true; S.msg[0] = 0; vlink::requestRead(); }
 #ifdef VOTOL_WRITE_LOCK
-  if (a.writeParams) { snprintf(S.msg, sizeof S.msg, "RS485 edition: writing locked for now"); S.msgKind = 2; }
+  if (a.writeParams) { snprintf(S.msg, sizeof S.msg, VOTOL_WRITE_LOCK_MSG); S.msgKind = 2; }
 #else
   if (a.writeParams) { S.busy = true; snprintf(S.msg, sizeof S.msg, "Writing..."); S.msgKind = 0; vlink::requestWrite(S.edit); }
 #endif
@@ -1529,12 +1530,19 @@ void loop() {
   }
   gpsPoll();
   // link status
+#ifdef VOTOL_WSCAN
+  S.linked = vlink::alive() || canspy::alive();
+#else
   S.linked = vlink::alive();
+#endif
   keyWatch(now);
   S.uartSwap = vlink::swapped();
   if (!S.linked && !gpsUsable()) S.speedOk = false;
   S.hz = vlink::hz();
   S.baud = vlink::baud();
+#ifdef VOTOL_WSCAN
+  if (canspy::alive()) { S.hz = canspy::hz(); S.baud = canspy::rateKbps() * 1000; }
+#endif
   S.frames = vlink::goodFrames();
   S.errors = vlink::badFrames();
   S.sd = logger::sd();

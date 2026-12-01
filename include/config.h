@@ -1,6 +1,6 @@
 // Board wiring for the ESP32-3248S035 ("CYD 3.5", ST7796 + XPT2046).
 #pragma once
-#define VOTOL_FW "1.9.6"
+#define VOTOL_FW "1.9.7"
 // Smart BMS over Bluetooth is left out of the builds since 1.9.1 (the radio sharing made
 // Wi-Fi unstable); the code stays in the project (bms*.h/.cpp, ui_bms.inc) for later.
 #define VOTOL_NO_BMS 1
@@ -98,11 +98,14 @@
 #define VOTOL_BOARD_KEY VOTOL_BOARD "_485"
 #define VOTOL_LINK_BAUD_IX 1   // 115200
 #define VOTOL_WRITE_LOCK 1     // read-only until the EM-260 parameter map is checked
+#define VOTOL_WRITE_LOCK_MSG "RS485 edition: writing locked for now"
 #define VOTOL_RAW_CAPTURE 1    // keeps the first bytes from the controller for /api/raw
 #elif defined(VOTOL_WSCAN)
 #define VOTOL_EDITION " CAN"
 #define VOTOL_BOARD_KEY VOTOL_BOARD
 #define VOTOL_LINK_BAUD_IX 0
+#define VOTOL_WRITE_LOCK 1     // parameters over CAN: not yet (read/write map still unknown)
+#define VOTOL_WRITE_LOCK_MSG "CAN controller: tuning not supported yet"
 #else
 #define VOTOL_EDITION ""
 #define VOTOL_BOARD_KEY VOTOL_BOARD

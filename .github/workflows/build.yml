@@ -24,7 +24,8 @@ jobs:
            g++ -std=c++17 -Iinclude -o swap_test test/swap_test.cpp && ./swap_test && \
            g++ -std=c++17 -Iinclude -o bms_test test/bms_test.cpp src/bms_defs.cpp && ./bms_test && \
            g++ -std=c++17 -Itest/mock -Iinclude -o logger_test test/logger_test.cpp src/logger.cpp && ./logger_test && \
-           g++ -std=c++17 -Iinclude -o canlog_test test/canlog_test.cpp && ./canlog_test) 2>&1 | tee out/TESTS.txt
+           g++ -std=c++17 -Iinclude -o canlog_test test/canlog_test.cpp && ./canlog_test && \
+           g++ -std=c++17 -Iinclude -o canvotol_test test/canvotol_test.cpp && ./canvotol_test) 2>&1 | tee out/TESTS.txt
       - name: Render screen previews (real UI code)
         continue-on-error: true
         run: |

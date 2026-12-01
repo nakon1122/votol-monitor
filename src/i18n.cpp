@@ -110,7 +110,7 @@ static const Pair TH[] = {
     {"check %05X", "ตรวจสอบ %05X"}, {"= controller", "= ค่าในกล่อง"}, {"RESTORE", "กู้คืน"},
     {"Restore loads the backup, then WRITE asks for confirmation.", "กู้คืน = โหลดค่าสำรองมาแก้ไข แล้วกดเขียนค่าเพื่อยืนยัน"},
     {"Read OK", "อ่านค่าสำเร็จ"}, {"No answer from controller", "กล่องไม่ตอบสนอง"}, {"Writing...", "กำลังเขียน..."},
-    {"Written and verified OK", "เขียนและตรวจสอบสำเร็จ"}, {"RS485 edition: writing locked for now", "รุ่น RS485: ยังล็อกการเขียนค่าไว้ก่อน"}, {"Read the parameters first", "ต้องอ่านค่าก่อน"},
+    {"Written and verified OK", "เขียนและตรวจสอบสำเร็จ"}, {"RS485 edition: writing locked for now", "รุ่น RS485: ยังล็อกการเขียนค่าไว้ก่อน"}, {"CAN controller: tuning not supported yet", "กล่อง CAN: ยังจูนผ่านบอร์ดไม่ได้"}, {"Read the parameters first", "ต้องอ่านค่าก่อน"},
     {"No live data from controller", "ไม่มีข้อมูลจากกล่อง"}, {"Motor turning: stop the bike (0 RPM)", "มอเตอร์หมุนอยู่: จอดรถก่อน (0 RPM)"},
     {"Written, but read-back failed", "เขียนแล้ว แต่อ่านกลับไม่สำเร็จ"},
     {"Read-back differs: not all values accepted", "อ่านกลับไม่ตรง: กล่องไม่รับบางค่า"},
