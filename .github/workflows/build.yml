@@ -1,7 +1,7 @@
 name: Build firmware
 on:
   push:
-    branches: [main, dev, bms]
+    branches: [main, dev, bms, release-1.9.2]
   workflow_dispatch:
 permissions:
   contents: write
@@ -73,6 +73,7 @@ jobs:
           git config user.email "votol-ci@users.noreply.github.com"
           BR=firmware-build; [ "${GITHUB_REF_NAME}" = main ] || BR=firmware-dev   # dev builds never reach boards' OTA
           [ "${GITHUB_REF_NAME}" = bms ] && BR=firmware-bms
+          [ "${GITHUB_REF_NAME}" = release-1.9.2 ] && BR=firmware-build   # publish 1.9.2 to the boards' update server
           git checkout --orphan $BR
           git read-tree --empty
           mkdir -p firmware/screens
