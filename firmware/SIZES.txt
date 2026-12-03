@@ -1,0 +1,6 @@
+RAM:   [===       ]  26.6% (used 87108 bytes from 327680 bytes)
+Flash: [==========]  99.0% (used 1945629 bytes from 1966080 bytes)
+RAM:   [===       ]  33.6% (used 110000 bytes from 327680 bytes)
+Flash: [=======   ]  71.6% (used 1500533 bytes from 2097152 bytes)
+RAM:   [===       ]  34.3% (used 112456 bytes from 327680 bytes)
+Flash: [=====     ]  50.1% (used 2100313 bytes from 4194304 bytes)
