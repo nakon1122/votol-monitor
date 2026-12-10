@@ -45,26 +45,39 @@ struct DragResult {
   bool wheelspin = false;      // wheel accelerated faster than "max traction" (slip suspected)
   bool spinCorrected = false;  // RPM-only run: speed was limited to max traction while slipping
   float maxSlip = 0;           // highest wheel slip vs GPS, % (hybrid mode)
+  uint16_t glitches = 0;       // samples skipped as bad readings (v1.9.8)
   bool finished() const { return n >= 1 && n <= SPLITS && s[n - 1].done; }
   const Split &last() const { return s[(n >= 1 && n <= SPLITS ? n : SPLITS) - 1]; }
   double targetM() const { return SPLIT_M[(n >= 1 && n <= SPLITS ? n : SPLITS) - 1]; }
   int reached() const { int k = 0; while (k < SPLITS && s[k].done) k++; return k; }
 };
 
-// Launch detection. RPM: any wheel movement starts the clock. GPS reports a
-// little speed even when parked, so: READY after <= 1 km/h for 1 s, start when
-// above 3 km/h, then the launch moment is extrapolated back to 0 km/h.
+// Launch detection: READY after standing still (<= readyKmh) for holdS, the
+// clock starts above startKmh and the launch moment is extrapolated back to
+// 0 km/h. v1.9.8: RPM runs also need 3 km/h (before, any wheel movement
+// started the clock, so rolling the bike up to the line added seconds to
+// every split). If the bike stops again before 60 ft the timer silently goes
+// back to READY (staging), it does not record a stopped run.
+// Glitch filter (v1.9.8): a sample that would mean braking harder than
+// maxDecelG is a bad reading (one zero-RPM frame used to cost > 1 s, because
+// the max-traction limit then let the speed climb back only at 1.6 g). Such
+// samples are skipped for up to glitchS; a real stop is accepted after that.
 struct DragCfg {
   double readyKmh = 0.05, holdS = 0, startKmh = 0.05;
   int fitN = 2;          // samples used to find the launch (least squares)
   bool rollout = false;  // drag-strip style: clock starts after the first foot
   double maxG = 1.6;     // max traction: faster wheel acceleration = wheel spin
   bool clampG = false;   // RPM only: limit speed to maxG while the wheel spins
+  bool onGps = false;    // speed from GPS (before v1.9.8 "fitN > 2" meant GPS)
+  double maxDecelG = 1.5;   // harder "braking" than this = bad sample
+  double glitchS = 0.6;     // ... skipped for at most this long
+  double restageS = 0.5;    // stopped this long before 60 ft = back to READY
   static DragCfg rpm(bool roll, double g = 1.6) {
-    DragCfg c; c.rollout = roll; c.maxG = g; c.clampG = true; return c;
+    DragCfg c; c.readyKmh = 1.0; c.holdS = 0.3; c.startKmh = 3.0; c.fitN = 2;
+    c.rollout = roll; c.maxG = g; c.clampG = true; return c;
   }
   static DragCfg gps(bool roll, double g = 1.6) {
-    DragCfg c; c.readyKmh = 1.0; c.holdS = 1.0; c.startKmh = 3.0; c.fitN = 6; c.rollout = roll; c.maxG = g; return c;
+    DragCfg c; c.readyKmh = 1.0; c.holdS = 1.0; c.startKmh = 3.0; c.fitN = 6; c.rollout = roll; c.maxG = g; c.onGps = true; return c;
   }
 };
 static const double ROLLOUT_M = 0.3048;
@@ -124,9 +137,20 @@ public:
         first = false;
         dist = 0; lt = ts; lv = 0;
         for (int i = 0; i < nb; i++) segment(bt[i], bv[i], ba[i]);
-      } else segment(t, v, amp);
-      if (kmh <= cfg.readyKmh) { if (stopAt < 0) stopAt = t; else if (t - stopAt > 2) state = ABORTED; }
-      else stopAt = -1;
+      } else {
+        // impossible braking AND more than half the speed gone in one sample: bad reading
+        // (a wheel that stops spinning falls back to the real speed, not below half of it)
+        if (t > lt && v < lv - cfg.maxDecelG * 9.81 * (t - lt) && v < lv * 0.5) {
+          if (badFrom < 0) badFrom = t;
+          if (t - badFrom < cfg.glitchS) { r.glitches++; return; }    // skip it (the gap is interpolated)
+        } else badFrom = -1;
+        segment(t, v, amp);
+      }
+      if (kmh <= cfg.readyKmh) {
+        if (stopAt < 0) stopAt = t;
+        else if (!r.s[0].done && t - stopAt >= cfg.restageS) { restage(t); return; }
+        else if (t - stopAt > 2) state = ABORTED;
+      } else stopAt = -1;
       if (t - ts > (r.n >= 5 ? 120 : 60)) state = ABORTED;
       if (r.finished()) state = DONE;
       return;
@@ -144,12 +168,13 @@ public:
   double speedKmh() const { return lv * 3.6; }
 
 private:
-  double tPrev = 0, launchLo = 0, ts = 0, lt = 0, lv = 0, dist = 0, stopAt = -1, holdFrom = -1, rollT = -1, hint = -1;
+  double tPrev = 0, launchLo = 0, ts = 0, lt = 0, lv = 0, dist = 0, stopAt = -1, holdFrom = -1, rollT = -1, hint = -1, badFrom = -1;
   double bt[8], bv[8];
   float ba[8], secPeak = 0;
   int next = 0, nb = 0;
   bool first = false;
-  void reset() { r = DragResult(); r.n = (target >= 3 && target <= SPLITS) ? target : 4; next = 0; dist = 0; lv = 0; stopAt = -1; secPeak = 0; holdFrom = -1; rollT = -1; hint = -1; }
+  void reset() { r = DragResult(); r.n = (target >= 3 && target <= SPLITS) ? target : 4; next = 0; dist = 0; lv = 0; stopAt = -1; secPeak = 0; holdFrom = -1; rollT = -1; hint = -1; badFrom = -1; }
+  void restage(double t) { reset(); state = READY; tPrev = t; }
   // time (s from launch) at which distance `need` from the segment start is reached
   static double solve(double need, double lv, double k, double dt) {
     double tau;

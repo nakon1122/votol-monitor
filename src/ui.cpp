@@ -550,7 +550,7 @@ static void dragHint(Gfx &g, const UiState &s, const Settings &c, int state) {
     else snprintf(t, sizeof t, T("GPS %.0f Hz · %d sats · ±%.1f km/h%s"), s.gpsHz, s.gpsSats, s.gpsSAcc, roll);
   } else {
     if (state == DragTimer::ARMED) snprintf(t, sizeof t, T("Bring the bike to a full stop (0 RPM)%s"), roll);
-    else if (state == DragTimer::READY) snprintf(t, sizeof t, T("0 RPM · Timer starts when the wheel turns%s"), roll);
+    else if (state == DragTimer::READY) snprintf(t, sizeof t, T("0 RPM · Timer starts above 3 km/h%s"), roll);
     else snprintf(t, sizeof t, T("Press ARM, then launch from a standstill%s"), roll);
   }
   g.text(240, 114, t, F13, s.dragWaitGps ? YELLOW : SUB, AL_C);
@@ -709,7 +709,7 @@ static void dragHist(Gfx &g, const UiState &s) {
     int y = 76 + r * 26;
     if (r % 2 == 0) g.fillRect(6, y - 17, 468, 24, CARD2);
     g.text(cols[0], y, d.when, F11, SUB);
-    g.text(cols[1], y, ride::TARGET_NAME[ride::targetIx(d.n)], F11B, d.done ? YELLOW : MUTED2);
+    g.text(cols[1], y, ride::TARGET_NAME[ride::targetIx(d.n)], F11B, d.done ? YELLOW : d.why[0] ? RED : MUTED2);  // red: board restarted during the run
     char t[48];
     for (int i = 0; i < 5; i++) {
       if (i < d.n && d.t[i] > 0) snprintf(t, sizeof t, T("%.2f"), d.t[i]); else strcpy(t, "—");

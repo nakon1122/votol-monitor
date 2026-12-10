@@ -249,17 +249,50 @@ static void applyTarget() {  // distance setting changed: show that distance's b
     drag.arm();
   }
 }
+static uint32_t dragRunId = 0;   // uptime ms at the start of the current/last run
+static int lastDragState = -1;
+// ---- a run in progress is remembered in flash (v1.9.8): if the board restarts
+// during the run (power cut, brownout under load, crash) the next start writes
+// it to the history as "reset" with the reason and the splits it reached.
+struct RunMark { uint32_t magic, rid; uint8_t n; float t[5], trap[5], peakA; char when[16]; };
+static const uint32_t RUN_MAGIC = 0x52554E31;  // "RUN1"
+static void runMarkSave(bool on) {
+  Preferences p;
+  p.begin("drun", false);
+  if (!on) { if (p.isKey("m")) p.remove("m"); p.end(); return; }
+  RunMark m{};
+  m.magic = RUN_MAGIC; m.rid = dragRunId; m.n = drag.r.n; m.peakA = drag.r.peakA;
+  for (int i = 0; i < ride::SPLITS; i++) if (drag.r.s[i].done) { m.t[i] = drag.r.s[i].t; m.trap[i] = drag.r.s[i].trapKmh; }
+  shortWhen(m.when, sizeof m.when);
+  p.putBytes("m", &m, sizeof m);
+  p.end();
+}
+static void runMarkBoot(const char *why) {  // setup(), after the logger has started
+  Preferences p;
+  p.begin("drun", false);
+  RunMark m{};
+  bool have = p.getBytesLength("m") == sizeof m && p.getBytes("m", &m, sizeof m) == sizeof m && m.magic == RUN_MAGIC;
+  if (p.isKey("m")) p.remove("m");
+  p.end();
+  if (!have) return;
+  DragRow r;
+  strlcpy(r.when, m.when, sizeof r.when);
+  r.n = m.n >= 3 && m.n <= 5 ? m.n : 4; r.done = false; r.peakA = m.peakA; r.rid = m.rid;
+  for (int i = 0; i < 5; i++) { r.t[i] = m.t[i]; r.trap[i] = m.trap[i]; }
+  strlcpy(r.why, why, sizeof r.why);
+  logger::dragRow(r);
+}
 static void armDrag() {
   double g = cfg.maxG10 / 10.0;
   drag.cfg = dragOnGps() ? ride::DragCfg::gps(cfg.rollout, g) : ride::DragCfg::rpm(cfg.rollout, g);
   drag.target = ride::TARGET_SPLITS[cfg.dragTarget <= 2 ? cfg.dragTarget : 1];
   drag.arm();
-  S.dragWaitGps = drag.cfg.fitN > 2 && !gpsDragOk();
+  S.dragWaitGps = drag.cfg.onGps && !gpsDragOk();
   hyT0 = hyT1 = hyStill = -1;
 }
 static void hybridRpm(double t, float kmh) {
   using ride::DragTimer;
-  if (drag.cfg.fitN <= 2 || (drag.state != DragTimer::READY && drag.state != DragTimer::RUN)) return;
+  if (!drag.cfg.onGps || (drag.state != DragTimer::READY && drag.state != DragTimer::RUN)) return;
   if (kmh <= 0.05f) { if (hyT0 < 0) hyStill = t; return; }
   if (hyT0 < 0) { hyT0 = t; hyV1 = kmh; return; }
   if (hyT1 < 0) {
@@ -271,14 +304,18 @@ static void hybridRpm(double t, float kmh) {
   }
 }
 // One GPS speed sample (t = seconds on the millis clock).
-static void gpsSample(double t, float kmh) {
+// v1.9.8: a sample without a fix is not fed to a run (it reads 0 km/h: the run
+// lost distance and stopped after 2 s); the controller RPM fills the gap.
+static uint32_t gpsValidMs = 0;
+static void gpsSample(double t, float kmh, bool fix) {
   gpsLast = millis();
   gpsCount++;
   S.gpsSeen = true;
   S.gpsKmh = kmh < 0 ? 0 : kmh;
-  bool onGps = drag.cfg.fitN > 2;  // armed in GPS mode
+  if (fix) gpsValidMs = millis();
+  bool onGps = drag.cfg.onGps;  // armed in GPS mode
   S.dragWaitGps = onGps && drag.state == ride::DragTimer::ARMED && !gpsDragOk();
-  if (onGps && (gpsDragOk() || drag.state == ride::DragTimer::RUN)) drag.feed(t, S.gpsKmh, S.live.amp, S.live.volt);
+  if (onGps && fix && (gpsDragOk() || drag.state == ride::DragTimer::RUN)) drag.feed(t, S.gpsKmh, S.live.amp, S.live.volt);
   // no controller: the GPS drives the dashboard and the trip
   if (useGps() || !vlink::alive()) {
     S.src = useGps();
@@ -313,7 +350,7 @@ static void gpsPoll() {
       if (p.iTOW < lastItow || tm - tg < gpsOffset - 5) gpsOffset = tm - tg;  // new week / first fix
       if (tm - tg < gpsOffset) gpsOffset = tm - tg;
       lastItow = p.iTOW;
-      gpsSample(tg + gpsOffset, p.kmh);
+      gpsSample(tg + gpsOffset, p.kmh, p.fixOk);
       if (p.timeValid) gpsClock(p.year, p.mon, p.day, p.hour, p.min, p.sec);
       UNLOCK();
     }
@@ -322,7 +359,7 @@ static void gpsPoll() {
       S.gpsFix = nmea.fix.valid;
       S.gpsSats = nmea.fix.sats;
       S.gpsSAcc = 99;
-      gpsSample(millis() / 1000.0, nmea.fix.kmh);
+      gpsSample(millis() / 1000.0, nmea.fix.kmh, nmea.fix.valid);
       uint32_t d = nmea.fix.dateDdmmyy, h = nmea.fix.utcHhmmss;
       if (nmea.fix.valid && d) gpsClock(2000 + d % 100, (d / 100) % 100, d / 10000, h / 10000, (h / 100) % 100, h % 100);
       UNLOCK();
@@ -332,7 +369,7 @@ static void gpsPoll() {
   if (now - gpsHzAt >= 2000) {
     S.gpsHz = gpsCount * 1000.0f / (now - gpsHzAt);
     gpsCount = 0; gpsHzAt = now;
-    if (now - gpsLast > 3000) { S.gpsFix = false; S.dragWaitGps = drag.cfg.fitN > 2 && drag.state == ride::DragTimer::ARMED; }
+    if (now - gpsLast > 3000) { S.gpsFix = false; S.dragWaitGps = drag.cfg.onGps && drag.state == ride::DragTimer::ARMED; }
     // nothing heard: try the other baud rates; slow or no u-blox output: re-send the setup
     bool sendCfg;
     if (gpsSched.tick(now, gpsLast, S.gpsUbx, S.gpsHz, cfg.gpsRate ? 15 : 7, vlink::gpsSetupBlocked(), sendCfg))
@@ -374,8 +411,12 @@ static void onLive(const votol::Live &d, uint32_t ms) {
     S.soc = ride::socFromVolt(d.volt, cfg.cells, cfg.cellEmptyMv / 1000.0f, cfg.cellFullMv / 1000.0f);
   S.trip.add(t, S.kmh, d.amp, d.volt);
   S.odoKm = odoBase + S.trip.distM / 1000;
-  if (drag.cfg.fitN <= 2) drag.feed(t, rpmKmh, d.amp, d.volt);  // armed in RPM mode
-  else hybridRpm(t, rpmKmh);                                      // GPS run: launch moment from RPM
+  if (!drag.cfg.onGps) drag.feed(t, rpmKmh, d.amp, d.volt);  // armed in RPM mode
+  else {
+    hybridRpm(t, rpmKmh);                                         // GPS run: launch moment from RPM
+    if (drag.state == ride::DragTimer::RUN && millis() - gpsValidMs > 400)
+      drag.feed(t, rpmKmh, d.amp, d.volt);                        // GPS lost its fix: RPM carries the run (v1.9.8)
+  }
   // wheel slip: wheel speed (RPM) vs ground speed (GPS)
   S.slipOk = gpsUsable() && S.gpsKmh > 10;
   if (S.slipOk) {
@@ -486,8 +527,6 @@ static String splitsJson(const ride::DragResult &r) {
   return o + "]";
 }
 static const char *const DRAG_STATE[6] = {"IDLE", "ARMED", "READY", "RUN", "DONE", "ABORTED"};
-static uint32_t dragRunId = 0;   // uptime ms at the start of the current/last run
-static int lastDragState = -1;
 static String liveJsonLocked() {
   char f[96];
   votol::faultText(S.live.faults, f, sizeof f);
@@ -495,10 +534,10 @@ static String liveJsonLocked() {
   J tr; tr.n("km", S.trip.distM / 1000, 2).n("max", S.trip.maxKmh).n("avg", S.trip.avgKmh()).n("maxA", S.trip.maxA)
          .n("wh", S.trip.wh, 0).n("whkm", S.trip.whPerKm());
   J d; d.t("state", DRAG_STATE[drag.state]).n("el", drag.elapsed(millis() / 1000.0), 2).n("dist", drag.distance())
-        .n("spd", drag.speedKmh()).b("gps", drag.cfg.fitN > 2).b("wait", S.dragWaitGps).b("roll", cfg.rollout)
+        .n("spd", drag.speedKmh()).b("gps", drag.cfg.onGps).b("wait", S.dragWaitGps).b("roll", cfg.rollout)
         .i("n", drag.r.n).i("target", cfg.dragTarget).raw("sp", splitsJson(drag.r)).n("peakA", drag.r.peakA, 0).n("peakKw", drag.r.peakKw).b("spin", drag.r.wheelspin)
-        .b("spinCorr", drag.r.spinCorrected).n("maxSlip", drag.r.maxSlip, 0).b("slipOk", S.slipOk).n("slip", S.slipPct, 0)
-        .b("hybrid", drag.cfg.fitN > 2 && S.linked)
+        .b("spinCorr", drag.r.spinCorrected).i("glitch", drag.r.glitches).n("maxSlip", drag.r.maxSlip, 0).b("slipOk", S.slipOk).n("slip", S.slipPct, 0)
+        .b("hybrid", drag.cfg.onGps && S.linked)
         .raw("rid", String(dragRunId)).b("haveBest", S.haveBest).i("bestN", S.best.n).raw("best", splitsJson(S.best)).t("bestWhen", S.bestWhen);
   char gs[2] = {S.linked ? "LMHS"[S.live.gear()] : '-', 0};
   J j;
@@ -532,7 +571,7 @@ static String listsJson() {
     J j; const DragRow &x = S.runs[i];
     String ts = "[", vs = "[";
     for (int k = 0; k < x.n && k < 5; k++) { ts += String(k ? "," : "") + String(x.t[k], 3); vs += String(k ? "," : "") + String(x.trap[k], 1); }
-    j.t("when", x.when).i("n", x.n).b("done", x.done).raw("rid", String(x.rid)).raw("t", ts + "]").raw("v", vs + "]").n("peakA", x.peakA, 0);
+    j.t("when", x.when).i("n", x.n).b("done", x.done).t("why", x.why).raw("rid", String(x.rid)).raw("t", ts + "]").raw("v", vs + "]").n("peakA", x.peakA, 0);
     r += (i ? "," : "") + j.obj();
   }
   for (int i = 0; i < S.backupN; i++) {
@@ -1090,7 +1129,7 @@ static String api(const String &path, const std::function<String(const char *)> 
       const DragRow &x = rows[i];
       J j; String ts = "[", vs = "[";
       for (int k = 0; k < x.n && k < 5; k++) { ts += String(k ? "," : "") + String(x.t[k], 3); vs += String(k ? "," : "") + String(x.trap[k], 1); }
-      j.t("when", x.when).i("n", x.n).b("done", x.done).raw("rid", String(x.rid)).raw("t", ts + "]").raw("v", vs + "]").n("peakA", x.peakA, 0);
+      j.t("when", x.when).i("n", x.n).b("done", x.done).t("why", x.why).raw("rid", String(x.rid)).raw("t", ts + "]").raw("v", vs + "]").n("peakA", x.peakA, 0);
       out += (i ? "," : "") + j.obj();
     }
     out += "]";
@@ -1353,6 +1392,10 @@ void setup() {
   bootLog("boot screen shown");
   if (S.bootNote[0] || S.bootWhy[0] || S.bootWhere[0]) delay(12000);  // time to read / photograph it
   S.sd = logger::begin();
+  {
+    int why = (int)esp_reset_reason();
+    runMarkBoot(why == 9 ? "brownout" : why == 1 ? "power" : (why >= 4 && why <= 7) ? "crash" : why == 3 ? "restart" : "reset");
+  }
   bootLog("storage");
   newTrip(true);
   S.runN = logger::loadDrag(S.runs, 10);
@@ -1558,6 +1601,17 @@ void loop() {
   // every run is saved to the history: finished at the chosen distance, or stopped
   // early after at least the first split (60 ft)
   bool ended = drag.state == ride::DragTimer::DONE || (drag.state == ride::DragTimer::ABORTED && drag.r.s[0].done);
+  {
+    static int marked = -1;  // splits stored in the flash mark, -1 = no mark
+    if (drag.state == ride::DragTimer::RUN) {
+      int k = drag.r.reached();
+      if (k != marked && lastDragState == ride::DragTimer::RUN) { LOCK(); runMarkSave(true); UNLOCK(); marked = k; }  // id set by frameSample
+    } else if (marked >= 0) { runMarkSave(false); marked = -1; }
+  }
+  // auto speed source: an armed timer follows what is there now (armed before the
+  // controller answered = waited for a GPS that is not fitted; v1.9.8)
+  if (cfg.speedSrc == 2 && (drag.state == ride::DragTimer::ARMED || drag.state == ride::DragTimer::READY) &&
+      drag.cfg.onGps != dragOnGps()) { LOCK(); armDrag(); UNLOCK(); }
   if (ended && dragSaved != 1) {
     dragSaved = 1;
     bool done = drag.state == ride::DragTimer::DONE;

@@ -68,6 +68,23 @@ int main() {
   logger::flush();
   CHECK(String(st["/faults.csv"]).startsWith("time,trip,event") && logger::loadFaults(fr, 10) == 1);
   CHECK(!st.count("/faults.csv.tmp") && !st.count("/trips.csv.tmp"));
+  // ---- drag traces keep the newest runs even after a restart (run id = uptime, v1.9.8)
+  st["/tr/123.bin"] = "x";                        // a trace saved by an older firmware
+  for (unsigned long id : {500000UL, 700000UL, 900000UL, 20000UL, 30000UL}) {   // restart after 900000
+    logger::traceStart();
+    logger::TraceSample ts{}; logger::traceAdd(ts); logger::traceAdd(ts);
+    logger::traceSave(id);
+  }
+  CHECK(!st.count("/tr/123.bin") && !st.count("/tr/500000.bin"));
+  CHECK(st.count("/tr/700000.bin") && st.count("/tr/900000.bin") && st.count("/tr/20000.bin") && st.count("/tr/30000.bin"));
+  // ---- a run cut short by a board restart is listed with the reason
+  DragRow dr; strcpy(dr.when, "09 Dec 02:17"); dr.n = 4; dr.done = false; dr.t[0] = 2.1f; dr.trap[0] = 60; dr.rid = 650000; strcpy(dr.why, "brownout");
+  logger::dragRow(dr);
+  DragRow back[10];
+  CHECK(logger::loadDrag(back, 10) >= 1 && !back[0].done && !strcmp(back[0].why, "brownout") && back[0].rid == 650000);
+  CHECK(has(String(st["/drag2.csv"]), ",reset:brownout,"));
+  DragRow ok = dr; ok.done = true; ok.why[0] = 0; logger::dragRow(ok);
+  CHECK(logger::loadDrag(back, 10) >= 2 && back[0].done && !back[0].why[0]);
   printf(fails ? "%d FAILED\n" : "logger_test: all passed\n", fails);
   return fails != 0;
 }

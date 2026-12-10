@@ -149,7 +149,9 @@ void tripRow(const TripRow &t) {
 static const int DRAG_M[6] = {0, 0, 0, 201, 402, 1000};
 void dragRow(const DragRow &r) {
   char l[240];
-  int k = snprintf(l, sizeof l, "%s,%d,%s", r.when, DRAG_M[r.n <= 5 ? r.n : 4], r.done ? "finished" : "stopped");
+  char res[20];
+  if (r.done) strcpy(res, "finished"); else if (r.why[0]) snprintf(res, sizeof res, "reset:%s", r.why); else strcpy(res, "stopped");
+  int k = snprintf(l, sizeof l, "%s,%d,%s", r.when, DRAG_M[r.n <= 5 ? r.n : 4], res);
   for (int i = 0; i < 5; i++) k += snprintf(l + k, sizeof l - k, r.t[i] > 0 ? ",%.3f" : ",", r.t[i]);
   for (int i = 0; i < 5; i++) k += snprintf(l + k, sizeof l - k, r.trap[i] > 0 ? ",%.1f" : ",", r.trap[i]);
   snprintf(l + k, sizeof l - k, ",%.0f,%lu\n", r.peakA, (unsigned long)r.rid);
@@ -187,28 +189,56 @@ void traceSave(uint32_t runId) {
 #else
       30;
 #endif
-  for (int pass = 0; pass < 40; pass++) {
+  // Which trace is oldest: the order they were saved in (/tr/order.txt, v1.9.8).
+  // A run id is the uptime at the run start, so it says nothing after a restart,
+  // and the file time is only right when the clock was set (internet / GPS);
+  // without them the newest run was the one deleted.
+  {
+    File o = F->open("/tr/order.txt", FILE_APPEND);
+    if (o) { o.printf("%lu\n", (unsigned long)runId); o.close(); }
+  }
+  static const int MAXF = 64;
+  unsigned long have[MAXF]; int n = 0;
+  {
     File d = F->open("/tr");
     if (!d) return;
-    int n = 0;
-    unsigned long oldest = 0xFFFFFFFFUL;
-    String oldName;
     for (File e = d.openNextFile(); e; e = d.openNextFile()) {
       String nm = e.name();
       nm = nm.substring(nm.lastIndexOf('/') + 1);
-      unsigned long id = strtoul(nm.c_str(), nullptr, 10);
-      n++;
-      // a run id is the uptime of the run start: after a restart small ids are newer, so the
-      // file time decides first (written later = newer), the id only between equal times
-      time_t w = e.getLastWrite();
-      unsigned long key = w > 1700000000 ? (unsigned long)(w - 1700000000) : id / 1000;
-      if (key < oldest) { oldest = key; oldName = "/tr/" + nm; }
       e.close();
+      if (!nm.endsWith(".bin")) continue;
+      if (n < MAXF) have[n++] = strtoul(nm.c_str(), nullptr, 10);
     }
     d.close();
-    if (n <= keep || !oldName.length()) return;
-    F->remove(oldName);
   }
+  if (n <= keep) return;
+  // saved order, oldest first; a run id saved twice counts at its last place
+  unsigned long ord[MAXF * 2]; int on = 0;
+  {
+    File o = F->open("/tr/order.txt", FILE_READ);
+    if (o) {
+      while (o.available() && on < MAXF * 2) {
+        unsigned long id = strtoul(o.readStringUntil('\n').c_str(), nullptr, 10);
+        for (int k = 0; k < on; k++) if (ord[k] == id) { memmove(ord + k, ord + k + 1, (on - k - 1) * sizeof ord[0]); on--; break; }
+        ord[on++] = id;
+      }
+      o.close();
+    }
+  }
+  auto inOrd = [&](unsigned long id) { for (int k = 0; k < on; k++) if (ord[k] == id) return true; return false; };
+  auto del = [&](unsigned long id) {
+    char q[32]; snprintf(q, sizeof q, "/tr/%lu.bin", id); F->remove(q);
+    for (int k = 0; k < n; k++) if (have[k] == id) { have[k] = have[--n]; break; }
+  };
+  for (int k = 0; k < n && n > keep;)            // traces from before v1.9.8 (not listed) go first
+    if (!inOrd(have[k])) del(have[k]); else k++;
+  for (int k = 0; k < on && n > keep; k++) {      // then the oldest saved
+    bool exists = false;
+    for (int m = 0; m < n; m++) if (have[m] == ord[k]) exists = true;
+    if (exists) del(ord[k]);
+  }
+  File o = F->open("/tr/order.txt", FILE_WRITE);   // rewrite: the traces still there, oldest first
+  if (o) { for (int k = 0; k < on; k++) for (int m = 0; m < n; m++) if (have[m] == ord[k]) { o.printf("%lu\n", ord[k]); break; } o.close(); }
 }
 
 // Last rows of a CSV, newest first (small files: trips, drag, faults).
@@ -379,6 +409,7 @@ int loadDrag(DragRow *rows, int max) {
     int m = f[1].toInt();
     r.n = m >= 1000 ? 5 : m >= 402 ? 4 : 3;
     r.done = f[2] == "finished";
+    if (f[2].startsWith("reset:")) strlcpy(r.why, f[2].c_str() + 6, sizeof r.why);
     for (int k = 0; k < 5; k++) { r.t[k] = f[3 + k].toFloat(); r.trap[k] = f[8 + k].toFloat(); }
     r.peakA = f[13].toFloat();
     r.rid = nf > 14 ? strtoul(f[14].c_str(), nullptr, 10) : 0;

@@ -1,3 +1,4 @@
+#include <cstdarg>
 #pragma once
 #include "Arduino.h"
 #include <map>
@@ -23,6 +24,8 @@ class File {
   size_t print(const String &x) { data() += x.s; return x.length(); }
   size_t print(const char *x) { data() += x; return strlen(x); }
   size_t print(char c) { data() += c; return 1; }
+  size_t printf(const char *f, ...) { char b[256]; va_list ap; va_start(ap, f); int n = vsnprintf(b, sizeof b, f, ap); va_end(ap); data() += b; return n; }
+  String readStringUntil(char c) { auto &d = data(); size_t e = d.find(c, pos); std::string r = d.substr(pos, e == std::string::npos ? std::string::npos : e - pos); pos = e == std::string::npos ? d.size() : e + 1; return String(r); }
   size_t write(const uint8_t *b, size_t n) { data().append((const char *)b, n); return n; }
   const char *name() { return name_.c_str(); }
   time_t getLastWrite() { return 0; }

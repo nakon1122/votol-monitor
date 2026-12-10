@@ -119,7 +119,9 @@ int main(int argc, char **argv) {
       r.t[k] = (float)(k < 4 ? s.best.s[k].t : 14.9) + i * 0.05f * (k + 1); r.trap[k] = (float)(k < 4 ? s.best.s[k].trapKmh : 182) - i;
     }
   }
-  s.runN = 5; shot("14_drag_history");
+  { DragRow &r = s.runs[5]; strcpy(r.when, "02 Nov 18:50"); r.n = 4; r.done = false; strcpy(r.why, "brownout");
+    r.t[0] = (float)s.best.s[0].t + 0.03f; r.trap[0] = (float)s.best.s[0].trapKmh; }   // v1.9.8: board restarted during the run
+  s.runN = 6; shot("14_drag_history");
   // ---- logs
   live(0); s.live.status = votol::ST_IDLE; s.live.amp = 0;
   s.trip.distM = 12400; s.trip.maxKmh = 98; s.trip.maxA = 186; s.trip.wh = 508; s.trip.movingS = 1210;

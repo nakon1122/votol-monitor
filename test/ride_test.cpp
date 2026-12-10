@@ -53,6 +53,12 @@ int main() {
   d.arm();
   d.feed(0, 0); d.feed(0.1, 5); d.feed(0.2, 10);
   for (double t = 0.3; t < 4; t += 0.1) d.feed(t, 0);
+  CHECK(d.state == DragTimer::READY && !d.r.s[0].done);   // stopped before 60 ft: staging, not a run (v1.9.8)
+  // stopped after 60 ft -> aborted (saved as "stopped")
+  d.arm(); d.feed(0, 0);
+  for (double t = 0.1; t < 3; t += 0.1) d.feed(t, fmin(5 * 9.81 * 0 + 1.2 * 9.81 * t, 20) * 3.6);
+  CHECK(d.r.s[0].done);
+  for (double t = 3; t < 8; t += 0.1) d.feed(t, 0);
   CHECK(d.state == DragTimer::ABORTED);
   // Wheelspin flag on an impossible jump.
   d.arm(); d.feed(0, 0); d.feed(0.1, 20); d.feed(0.2, 80);
@@ -148,6 +154,44 @@ int main() {
     }
     printf("wheel spin 402 m error: raw %.3f s, max-traction limited %.3f s\n", errRaw, errClamp);
     CHECK(errClamp < errRaw);
+  }
+  // ---- v1.9.8 field cases (customer table, Dec 2026), RPM at 17 Hz, 0-180 km/h run
+  {
+    auto real = [](double tau) { return tau <= 0 ? 0.0 : 50.0 * (1 - exp(-tau / 4.6)); };  // m/s
+    auto go = [&](int mode, double &t402, double &t60, double &trap402) {
+      DragTimer d; d.cfg = DragCfg::rpm(false, 1.6); d.target = 4; d.arm();
+      double launch = 3.0;
+      for (int i = 0; i < 17 * 40; i++) {
+        double t = i / 17.0, tau = t - launch, kmh = real(tau) * 3.6;
+        if (mode == 1 && fabs(tau - 6.0) < 0.03) kmh = 0;                       // one 0-rpm frame
+        if (mode == 2 && (fabs(tau - 4.0) < 0.03 || fabs(tau - 7.0) < 0.03 || fabs(tau - 9.0) < 0.03)) kmh = 0;
+        if (mode == 3 && t >= 0.5 && t < 1.8) kmh = 0.6;                         // rolled to the line, paused
+        if (mode == 4 && t >= 0.5 && t < 1.8) kmh = 2.5;                         // pushed a bit faster, paused
+        if (mode == 5 && tau > 5 && tau < 5.4) kmh = 0;                          // 0.4 s of zero frames
+        d.feed(t, kmh, 400, 90);
+        if (d.state == DragTimer::DONE || d.state == DragTimer::ABORTED) break;
+      }
+      CHECK(d.state == DragTimer::DONE);
+      t402 = d.r.s[3].t; t60 = d.r.s[0].t; trap402 = d.r.s[3].trapKmh;
+    };
+    double c402, c60, cTrap;
+    go(0, c402, c60, cTrap);
+    for (int m = 1; m <= 5; m++) {
+      double a, b, tr; go(m, a, b, tr);
+      printf("field case %d: 402 m %.3f s (clean %.3f), 60 ft %.3f s (clean %.3f), trap %.1f\n", m, a, c402, b, c60, tr);
+      CHECK(fabs(a - c402) < 0.05 && fabs(b - c60) < 0.05 && fabs(tr - cTrap) < 2);
+    }
+  }
+  // ---- a real hard stop is still seen (glitch filter gives up after 0.6 s)
+  {
+    DragTimer d; d.cfg = DragCfg::rpm(false, 1.6); d.arm();
+    for (double t = 0; t < 30; t += 0.06) {
+      double tau = t - 1, v = tau <= 0 ? 0 : fmin(1.2 * 9.81 * tau, 30);
+      if (tau > 6) v = 0;    // crashed / cut out at ~150 m
+      d.feed(t, v * 3.6);
+      if (d.state == DragTimer::ABORTED || d.state == DragTimer::DONE) break;
+    }
+    CHECK(d.state == DragTimer::ABORTED && d.r.s[1].done && !d.r.s[2].done);
   }
   // ---- hybrid: GPS distance, launch from RPM hint
   {

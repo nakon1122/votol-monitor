@@ -37,11 +37,19 @@ const reqs = [];
     if (u.pathname === '/api/profile') return json({ p: [{ have: false, v: [] }, { have: false, v: [] }], names: [], now: [], have: false });
     if (u.pathname === '/api/settings') return json({ advanced: 0 });
     if (u.pathname === '/api/files') return json([]);
-    if (u.pathname === '/api/runs') return json([]);
+    if (u.pathname === '/api/runs') return json([
+      {when:'09 Dec 02:16', n:4, done:true, why:'', rid:'696985', t:[2.2,5.4,8.1,12.6,0], v:[58,120,147,168,0], peakA:420},
+      {when:'09 Dec 02:17', n:4, done:false, why:'brownout', rid:'650000', t:[2.1,0,0,0,0], v:[60,0,0,0,0], peakA:410},
+      {when:'09 Dec 00:43', n:4, done:false, why:'', rid:'303015', t:[2.3,5.7,10.4,0,0], v:[56,91,69,0,0], peakA:387}]);
     return json({});
   });
   await p.goto('http://votol.local/');
   await p.waitForTimeout(500);
+  // ---- drag history: a run cut by a board restart says so (v1.9.8)
+  await p.click('nav button[data-t="drag"]').catch(() => {}); await p.waitForTimeout(400);
+  { const tx = await p.locator('#runs').innerText().catch(() => '');
+    ok(tx.includes('บอร์ดรีสตาร์ตระหว่างวิ่ง') && tx.includes('ไฟตก'), 'restart row shows the reason (ไฟตก)');
+    ok(tx.includes('หยุดก่อน'), 'stopped row still says stopped'); }
   // ---- log tab
   await p.click('nav button[data-t="log"]'); await p.waitForTimeout(500);
   ok(await p.locator('#trips tr').count() === 3, 'trip list shows 3 trips');

@@ -30,6 +30,7 @@ class String {
   String substring(unsigned a) const { return a >= s.size() ? String() : String(s.substr(a)); }
   String substring(unsigned a, unsigned b) const { if (a > s.size()) return String(); if (b > s.size()) b = s.size(); return b <= a ? String() : String(s.substr(a, b - a)); }
   bool startsWith(const String &x) const { return s.compare(0, x.s.size(), x.s) == 0; }
+  bool endsWith(const String &x) const { return s.size() >= x.s.size() && s.compare(s.size() - x.s.size(), x.s.size(), x.s) == 0; }
   void trim() { size_t a = s.find_first_not_of(" \t\r\n"); if (a == std::string::npos) { s.clear(); return; } size_t b = s.find_last_not_of(" \t\r\n"); s = s.substr(a, b - a + 1); }
   long toInt() const { return atol(s.c_str()); }
   float toFloat() const { return atof(s.c_str()); }
