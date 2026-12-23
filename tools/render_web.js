@@ -128,5 +128,14 @@ async function shot(page, name, liveObj, setup) {
   const wide = await b.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
   const wp = await wide.newPage();
   await shot(wp, 's3web_09_dash_desktop', s3(), async p => {  });
+  // ---- computer: every tab at 1440 x 900
+  const pc = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }), pp = await pc.newPage();
+  const still = s3({ kmh: 0, rpm: 0, amp: 0, kw: 0, status: 'IDLE' });
+  await shot(pp, 'pc_01_dash', s3(), style(0));
+  await shot(pp, 'pc_02_drag', s3(run), tab('drag'));
+  await shot(pp, 'pc_03_log', still, tab('log'));
+  await shot(pp, 'pc_04_tune', still, tab('tune'));
+  await shot(pp, 'pc_05_tune_confirm', still, async p => { await tab('tune')(p); await p.click('#pWrite'); });
+  await shot(pp, 'pc_06_setup', still, tab('setup'));
   await b.close();
 })();
