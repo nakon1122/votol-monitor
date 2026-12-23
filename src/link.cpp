@@ -183,6 +183,7 @@ static Kind pump(uint32_t ms, Kind stopAt) {
   return K_NONE;
 }
 
+static volatile uint8_t wStage = W_IDLE, wTry = 0;
 static bool readParams() {
   uint8_t f[FRAME_LEN];
   buildRead(f);
@@ -195,25 +196,38 @@ static bool readParams() {
   return img.complete();
 }
 
+// Write as the PC tool does it: live polling pauses, 7 pages 100 ms apart, and the
+// whole set once more when the controller did not acknowledge. The read-back decides.
 static void doWrite() {
   if (!haveParams) { onWrite(false, "Read the parameters first"); return; }
   if (millis() - lastLive > 1000) { onWrite(false, "No live data from controller"); return; }
   if (lastRpm != 0) { onWrite(false, "Motor turning: stop the bike (0 RPM)"); return; }
   uint8_t f[FRAME_LEN];
   ackPN = false;
-  for (int p = 1; p <= PAGES; p++) {
-    buildWrite(f, p, writeImg);
-    sendFrame(f);
-    pump(100, K_WRITE_ACK);
+  for (int attempt = 1; attempt <= 3 && !ackPN; attempt++) {
+    wStage = W_SENDING; wTry = attempt;
+    pump(100, K_NONE);   // let the answer to the last live request pass
+    for (int p = 1; p <= PAGES; p++) {
+      buildWrite(f, p, writeImg);
+      sendFrame(f);
+      pump(100, K_NONE); // always the full gap, also when an acknowledge comes early
+    }
+    wStage = W_WAIT_ACK;
+    uint32_t t0 = millis();
+    while (!ackPN && millis() - t0 < 700) pump(50, K_WRITE_ACK);
   }
-  uint32_t t0 = millis();
-  while (!ackPN && millis() - t0 < 2000) pump(50, K_WRITE_ACK);
   bool acked = ackPN;
-  // read back and compare every byte
-  if (!readParams()) { onWrite(false, acked ? "Written, but read-back failed" : "No answer from controller"); return; }
+  pump(300, K_NONE);     // the controller is storing the values
+  wStage = W_READ_BACK;
+  if (!readParams()) {
+    wStage = W_IDLE;
+    onWrite(false, acked ? "Written, but read-back failed" : "No answer from controller");
+    return;
+  }
   haveParams = true;
-  bool same = memcmp(img.b, writeImg, PARAM_BYTES) == 0;
-  onParams(img, true);
+  bool same = paramDiff(img.b, writeImg, nullptr, 0) == 0;
+  onParams(img, true);   // writing() is still true: the editor keeps the wanted values
+  wStage = W_IDLE;
   if (same) onWrite(true, "Written and verified OK");
   else onWrite(false, acked ? "Read-back differs: not all values accepted" : "Controller did not accept the write");
 }
@@ -295,6 +309,8 @@ void requestWrite(const uint8_t *im) { memcpy(writeImg, im, PARAM_BYTES); wantWr
 void requestGpsConfig(int hz) { gpsCfgHz = hz; }
 void requestClearFaults() { if (lastRpm == 0) wantClear = true; }
 bool busy() { return isBusy || wantRead || wantWrite; }
+int writeStage() { return wStage; }
+int writeTry() { return wTry; }
 uint32_t baud() { return BAUDS[baudIx]; }
 float hz() { return hzVal; }
 uint32_t goodFrames() { return fr.good; }

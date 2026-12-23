@@ -467,10 +467,11 @@ static uint32_t cloudParamsSum = 0;     // checksum of the last snapshot sent
 static void pushParamsLocked(bool force);
 static void onParams(const votol::ParamImage &p, bool ok) {
   LOCK();
-  S.busy = false;
+  bool writing = vlink::writeStage() != vlink::W_IDLE;  // read-back of a write: onWrite() has the last word
+  S.busy = writing;
   if (ok) {
     S.params = p;
-    memcpy(S.edit, p.b, votol::PARAM_BYTES);
+    if (!writing) memcpy(S.edit, p.b, votol::PARAM_BYTES);
     shortWhen(S.paramsWhen, sizeof S.paramsWhen);
     uint32_t sum = p.checkSum();
     if (!S.backupN || S.backups[0].sum != sum) {
@@ -478,8 +479,7 @@ static void onParams(const votol::ParamImage &p, bool ok) {
       logger::saveBackup(p.b, sum, w, S.backupN ? S.backups[0].id : 0);
       S.backupN = logger::loadBackups(S.backups, 10);
     }
-    snprintf(S.msg, sizeof S.msg, "Read OK");
-    S.msgKind = 1;
+    if (!writing) { snprintf(S.msg, sizeof S.msg, "Read OK"); S.msgKind = 1; }
   } else {
     snprintf(S.msg, sizeof S.msg, "No answer from controller");
     S.msgKind = 2;
@@ -494,7 +494,8 @@ static void onWrite(bool ok, const char *msg) {
   S.busy = false;
   strlcpy(S.msg, msg, sizeof S.msg);
   S.msgKind = ok ? 1 : 2;
-  if (ok) ui::go(PG_TUNE);
+  // refused values stay in the editor, so they are listed and can be tried again
+  if (ok) { memcpy(S.edit, S.params.b, votol::PARAM_BYTES); ui::go(PG_TUNE); }
   needFull = true;
   pushParamsLocked(true);
   UNLOCK();
@@ -598,6 +599,7 @@ static String paramsJson() {
   J j;
   j.b("have", have).b("busy", S.busy).t("when", S.paramsWhen).i("sum", have ? S.params.checkSum() : 0)
    .t("msg", S.msg).i("kind", S.msgKind).b("stopped", S.linked && S.live.rpm == 0).b("linked", S.linked)
+   .i("stage", vlink::writeStage()).i("try", vlink::writeTry())
    .i("lastBackup", S.backupN ? S.backups[0].id : 0).raw("fields", fl + "]")
 #ifdef VOTOL_WRITE_LOCK
    .b("wlock", true)

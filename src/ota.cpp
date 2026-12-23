@@ -219,7 +219,13 @@ void loop() {
   bool c = net::online();
   if (c && !st.connected) {
     strlcpy(st.ip, net::ip(), sizeof st.ip);
-    if (!lastCheck || millis() - lastCheck > 6UL * 3600 * 1000) { lastCheck = millis(); request = 1; }
+  }
+  // v1.9.9: the certificate check needs the date, so wait for the internet clock (it used to run at
+  // once after joining Wi-Fi and always ended in "Cannot reach GitHub"), and try again in 2 minutes
+  // after a failure instead of 6 hours.
+  if (c && time(nullptr) > 1700000000 && !request && st.state != S_CHECKING && st.state != S_DOWNLOADING && st.state != S_RESTARTING) {
+    uint32_t wait = st.state == S_ERROR ? 120000UL : 6UL * 3600 * 1000;
+    if (!lastCheck || millis() - lastCheck > wait) { lastCheck = millis(); request = 1; }
   }
   st.connected = c;
   if (!c) st.ip[0] = 0;

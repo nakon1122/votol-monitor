@@ -19,7 +19,8 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p out
-          (g++ -std=c++17 -Iinclude -o proto_test test/proto_test.cpp && ./proto_test && \
+          (g++ -std=c++17 -Iinclude -o proto_test test/proto_test.cpp && ./proto_test && ./test/write_test.sh && \
+           g++ -std=c++17 -Iinclude -o pool_test test/pool_test.cpp && ./pool_test && \
            g++ -std=c++17 -Iinclude -o ride_test test/ride_test.cpp && ./ride_test && \
            g++ -std=c++17 -Iinclude -o swap_test test/swap_test.cpp && ./swap_test && \
            g++ -std=c++17 -Iinclude -o bms_test test/bms_test.cpp src/bms_defs.cpp && ./bms_test && \

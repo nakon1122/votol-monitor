@@ -28,6 +28,10 @@ void requestClearFaults();
 // Configure a u-blox GPS (115200 baud, hz updates, NAV-PVT) via the shared TX pin.
 void requestGpsConfig(int hz);
 bool busy();
+// where a parameter write is (v1.9.9), shown step by step on the web page
+enum WriteStage { W_IDLE, W_SENDING, W_WAIT_ACK, W_READ_BACK };
+int writeStage();
+int writeTry();   // 1..3: the set is sent again when the controller does not acknowledge
 uint32_t baud();
 float hz();
 uint32_t goodFrames();

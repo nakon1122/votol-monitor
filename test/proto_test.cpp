@@ -76,6 +76,21 @@ int main() {
   uint8_t im2[PARAM_BYTES] = {0};
   im2[pIndex(7, 5)] = 51;  // 51*550/255 = 110 -> 112.2 -> 1.12 V
   CHECK(fabs(shown(im2, thr) - 1.12f) < 0.001);
+  // v1.9.9: the controller's own bytes are sent as 0 like the PC tool, and do not count as a failed write
+  {
+    uint8_t w[PARAM_BYTES], rb[PARAM_BYTES];
+    memset(w, 0x5A, sizeof w); memcpy(rb, w, sizeof w);
+    buildWrite(f, 5, w); CHECK(f[20] == 0x5A && f[21] == 0 && f[22] == xorSum(f, 22));
+    buildWrite(f, 6, w); CHECK(f[21] == 0);
+    buildWrite(f, 7, w); CHECK(f[14] == 0x5A && f[15] == 0 && f[21] == 0);
+    rb[pIndex(5, 21)] = 1; rb[pIndex(7, 16)] = 2; rb[pIndex(3, 17)] = 3; rb[pIndex(4, 21)] = 4;
+    int ix[4];
+    CHECK(paramDiff(w, rb, ix, 4) == 0);
+    const ParamDef *bus = nullptr; int bi = -1;
+    for (int i = 0; i < PARAM_COUNT; i++) if (!strcmp(PARAMS[i].name, "Busbar current")) { bus = &PARAMS[i]; bi = i; }
+    setRaw(rb, *bus, 300);
+    CHECK(paramDiff(w, rb, ix, 4) == 1 && ix[0] == bi);
+  }
   printf(fails ? "proto_test: %d FAILED\n" : "proto_test: all passed\n", fails);
   return fails ? 1 : 0;
 }

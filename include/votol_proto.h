@@ -57,6 +57,9 @@ inline void buildWrite(uint8_t *f, int page, const uint8_t *params) {
   memset(f, 0, FRAME_LEN);
   f[3] = 'P'; f[4] = (uint8_t)page;
   memcpy(f + 5, params + (page - 1) * PAGE_BYTES, PAGE_BYTES);
+  // v1.9.9: like the PC tool (EM_V3-40), bytes the controller owns go out as 0
+  if (page == 5 || page == 6) f[21] = 0;
+  if (page == 7) memset(f + 15, 0, 7);
   seal(f);
 }
 
@@ -278,4 +281,13 @@ inline int defaultGear(const uint8_t *img) {  // 0 Low 1 Mid 2 High, -1 unknown
 }
 inline bool motorReversed(const uint8_t *img) { return img[pIndex(3, 17)] & 0x80; }
 
+// Parameters whose value differs between two images (v1.9.9). Only real parameters
+// count: the controller keeps its own bytes in some pages, and comparing all 119
+// bytes reported a failed write although every value had been saved.
+inline int paramDiff(const uint8_t *a, const uint8_t *b, int *ix, int maxN) {
+  int n = 0;
+  for (int i = 0; i < PARAM_COUNT; i++)
+    if (getRaw(a, PARAMS[i]) != getRaw(b, PARAMS[i])) { if (ix && n < maxN) ix[n] = i; n++; }
+  return n;
+}
 }  // namespace votol

@@ -12,6 +12,7 @@
 #define VOTOL_CAPTIVE 1
 #endif
 #include <Update.h>
+#include <lwip/sockets.h>
 #include "config.h"
 #include "logger.h"
 #include "web.h"
@@ -19,7 +20,8 @@
 #include "net.h"
 
 namespace web {
-static WebServer srv(80);
+#include "pool_server.h"
+static PoolServer srv(80);
 // Hotspot "sign-in page": every name a phone looks up on the hotspot answers with the board,
 // so the phone opens the dashboard by itself after joining VOTOL-XXXX (like hotel Wi-Fi),
 // and any address typed (votol.net, a wrong IP...) lands on it too.
@@ -38,6 +40,7 @@ static String uploadErr;
 static WiFiServer sse(81);
 static const int SSE_MAX = 4;
 static WiFiClient sseCl[SSE_MAX];
+static uint32_t sseOk[SSE_MAX];
 static LiveFn liveFn;
 static FrameFn frameFn;
 static volatile int sseCount = 0;
@@ -59,6 +62,7 @@ static void sseTask(void *) {
         c.print("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-cache\r\n"
                 "Access-Control-Allow-Origin: *\r\nConnection: keep-alive\r\n\r\nretry: 1000\n\n");
         sseCl[slot] = c;
+        sseOk[slot] = millis();
       }
     }
     int n = 0;
@@ -72,7 +76,10 @@ static void sseTask(void *) {
     String msg = "data: " + liveFn() + "\n\n";
     for (int i = 0; i < SSE_MAX; i++) {
       if (!sseCl[i] || !sseCl[i].connected()) continue;
-      if (sseCl[i].write((const uint8_t *)msg.c_str(), msg.length()) != msg.length()) sseCl[i].stop();
+      // never wait for a slow or sleeping computer: it would freeze the live values of every other page
+      int r = ::send(sseCl[i].fd(), msg.c_str(), msg.length(), MSG_DONTWAIT);
+      if (r == (int)msg.length()) sseOk[i] = now;
+      else if (r > 0 || now - sseOk[i] > 5000 || (errno != EAGAIN && errno != EWOULDBLOCK)) sseCl[i].stop();
     }
   }
 }
@@ -209,7 +216,7 @@ void loop() {
   }
   if (dnsOn) dns.processNextRequest();
 #endif
-  srv.handleClient();
+  srv.poll();
 }
 const char *ssid() { return on ? ssidBuf : "off"; }
 }  // namespace web
