@@ -8,33 +8,35 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[1]
 FD = ROOT / 'assets/fonts'
 ASCII = ''.join(chr(c) for c in range(32, 127)) + '°Δ●○★·±−—'
-DIGITS = '0123456789.-s '
-UPPER = ' 0123456789.-sABCDEFGHIJKLMNOPQRSTUVWXYZ'
+DIGITS = '0123456789.- '
+SPEED = '0123456789- '
+BIGWORDS = ' 0123456789.-ADEGHLMOPRSTY'          # READY STOP GPS DRAG, gears L M H S
+VALUES = ' 0123456789.,:+-%/VOTLABEDR'            # numbers, VOTOL, ABORTED
 # Thai (Noto Sans Thai, variable font) is merged into the small text fonts.
 # The board cannot shape Thai, so marks get extra pre-positioned copies in the
 # private-use area; include/thai_shape.h picks them (same table as below).
 THAI_FONT = FD / 'NotoSansThai-VF.ttf'
 THAI_WEIGHT = {'Medium': 500, 'SemiBold': 600, 'Bold': 700, 'ExtraBold': 800}
-THAI_IN = {'F10', 'F11', 'F11B', 'F13', 'F13B', 'F15B'}
+THAI_IN = {'F10', 'F11', 'F11B', 'F13', 'F13B', 'F15B', 'F18B'}
 THAI = [chr(c) for c in range(0x0E01, 0x0E5C) if not 0x0E3B <= c <= 0x0E3E]
 UP = '\u0E31\u0E34\u0E35\u0E36\u0E37\u0E47\u0E4D'   # upper vowels / nikhahit
 TONE = '\u0E48\u0E49\u0E4A\u0E4B\u0E4C'             # tone marks + thanthakhat
 # PUA: F700+i tone raised · F710+j upper vowel left · F720+i tone left · F730+i tone raised+left
-# id: (name, weight file, px, charset); Thai is added to the fonts in THAI_IN
+# id: (name = role, the real size is px; weight file, px, charset); Thai is added to the fonts in THAI_IN
 FONTS = [
-    ('F10', 'SemiBold', 10, ASCII),
-    ('F11', 'Medium', 11, ASCII),
-    ('F11B', 'Bold', 11, ASCII),
-    ('F13', 'Medium', 13, ASCII),
-    ('F13B', 'Bold', 13, ASCII),
-    ('F15B', 'Bold', 15, ASCII),
-    ('F18B', 'ExtraBold', 18, ASCII),
+    ('F10', 'SemiBold', 11, ASCII),
+    ('F11', 'Medium', 12, ASCII),
+    ('F11B', 'Bold', 12, ASCII),
+    ('F13', 'Medium', 14, ASCII),
+    ('F13B', 'Bold', 14, ASCII),
+    ('F15B', 'Bold', 16, ASCII),
+    ('F18B', 'ExtraBold', 20, ASCII),
     ('F24B', 'ExtraBold', 24, ASCII),
-    ('F38B', 'ExtraBold', 38, ASCII),
-    ('F56B', 'ExtraBold', 56, UPPER),
+    ('F38B', 'ExtraBold', 38, VALUES),
+    ('F56B', 'ExtraBold', 56, BIGWORDS),
     ('F72B', 'ExtraBold', 72, DIGITS),
-    ('F86B', 'ExtraBold', 86, DIGITS),
-    ('F150B', 'ExtraBold', 150, DIGITS),
+    ('F96B', 'ExtraBold', 96, SPEED),
+    ('F150B', 'ExtraBold', 150, SPEED),
 ]
 
 def ink(f, text, px, dx=0, dy=0):

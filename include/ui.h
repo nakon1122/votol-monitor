@@ -8,7 +8,7 @@
 #include "bms.h"
 
 struct Settings {
-  uint8_t dash = 0;         // 0 A Sport Arc, 1 B Digital Race, 2 C Twin Gauge
+  uint8_t dash = 0;         // 0 A One Arc, 1 B Digital Race, 2 C Twin Gauge
   uint16_t tyreW = 130, tyreA = 70, tyreR = 17;
   int8_t wheelCorr = 0;     // circumference correction, 0.1 % steps (-100..100)
   uint16_t ratioX100 = 100; // motor turns per wheel turn x100 (hub motor = 100)
@@ -90,6 +90,7 @@ struct UiState {
   char paramsWhen[16] = "";
   uint8_t edit[votol::PARAM_BYTES];  // working copy being edited
   bool busy = false;         // read/write in progress
+  uint8_t wStage = 0, wTry = 0;  // write in progress: vlink::WriteStage, attempt 1..3
   char msg[64] = "";         // last read/write result
   uint8_t msgKind = 0;       // 0 info, 1 ok, 2 error
   BackupRow backups[10];

@@ -38,7 +38,7 @@ static void tile(Gfx &g, int x, int y, int w, const char *label, const char *val
 }
 
 // ---- overview
-static const Btn BM[3] = {{10, 282, 148, 30}, {166, 282, 148, 30}, {322, 282, 148, 30}};
+static const Btn BM[3] = {{10, 280, 148, 34}, {166, 280, 148, 34}, {322, 280, 148, 34}};
 static void bmsEmpty(Gfx &g, const UiState &s) {
   const BmsUi &b = s.bms;
   g.fillCircle(240, 112, 52, mix(BG, BLUE, 0.10f));
@@ -126,7 +126,7 @@ static void bmsPage(Gfx &g, const UiState &s) {
 }
 
 // ---- cells
-static const Btn BC[2] = {{10, 282, 225, 30}, {245, 282, 225, 30}};
+static const Btn BC[2] = {{10, 280, 225, 34}, {245, 280, 225, 34}};
 static void cellsBody(Gfx &g, const UiState &s) {
   const bms::Live &L = s.bms.live;
   int n = L.nCells; if (n < 1) n = 1;
@@ -167,8 +167,8 @@ static void cellsPage(Gfx &g, const UiState &s) {
 }
 
 // ---- settings
-static const Btn BS_READ = {10, 282, 100, 30}, BS_UP = {116, 282, 70, 30}, BS_DN = {192, 282, 70, 30},
-                 BS_WRITE = {346, 282, 124, 30}, BS_MINUS = {346, 158, 58, 46}, BS_PLUS = {412, 158, 58, 46},
+static const Btn BS_READ = {10, 280, 100, 34}, BS_UP = {116, 280, 70, 34}, BS_DN = {192, 280, 70, 34},
+                 BS_WRITE = {346, 280, 124, 34}, BS_MINUS = {346, 158, 58, 46}, BS_PLUS = {412, 158, 58, 46},
                  BS_STEP = {346, 212, 58, 30}, BS_UNDO = {412, 212, 58, 30};
 static bool changedAt(const BmsUi &b, int i) { return fabsf(b.pe[i] - b.pv[i]) > 1e-4f; }
 static void bmsSetPage(Gfx &g, const UiState &s) {
@@ -191,8 +191,8 @@ static void bmsSetPage(Gfx &g, const UiState &s) {
     int i = bmsTop + r, y = 40 + r * 34;
     bms::ParamDef d = bms::param(b.brand, i);
     bool sel = i == bmsSel, ch = changedAt(b, i), bad = ch && bms::check(b.brand, b.pe, i, b.pe[i]);
-    g.fillRoundRect(10, y, 326, 30, 6, sel ? 0x13202A : CARD2);
-    if (sel) g.drawRoundRect(10, y, 326, 30, 6, bad ? RED : BLUE);
+    g.fillRoundRect(10, y, 326, 30, 6, sel ? SEL : CARD2);
+    if (sel) g.drawRoundRect(10, y, 326, 30, 6, bad ? RED : YELLOW);
     g.textMid(20, y + 15, d.name, F13, TEXT);
     bms::format(d, b.pe[i], v, sizeof v);
     if (bms::isSwitch(d)) {
@@ -246,7 +246,7 @@ static void bmsSetPage(Gfx &g, const UiState &s) {
 }
 
 // ---- write check
-static const Btn BW_CANCEL = {10, 282, 148, 30}, BW_WRITE = {322, 282, 148, 30};
+static const Btn BW_CANCEL = {10, 280, 148, 34}, BW_WRITE = {322, 280, 148, 34};
 static bool bikeStopped(const UiState &s) { return !s.speedOk || s.kmh < 1; }
 static void bmsConfirmPage(Gfx &g, const UiState &s) {
   const BmsUi &b = s.bms;
@@ -279,7 +279,7 @@ static void bmsConfirmPage(Gfx &g, const UiState &s) {
 }
 
 // ---- find / choose the BMS
-static const Btn BF[2] = {{10, 282, 225, 30}, {245, 282, 225, 30}};
+static const Btn BF[2] = {{10, 280, 225, 34}, {245, 280, 225, 34}};
 static void findBody(Gfx &g, const UiState &s) {
   const BmsUi &b = s.bms;
   const int cx = 92, cy = 120;
@@ -321,8 +321,8 @@ static void findBody(Gfx &g, const UiState &s) {
     const bms::Found &f = b.found[i];
     int y = 40 + i * 47;
     bool cur = !strcmp(f.mac, b.mac) && b.link == bms::L_ONLINE, sel = i == b.sel;
-    g.fillRoundRect(180, y, 290, 42, 8, cur ? 0x0B2218 : sel ? 0x13202A : CARD);
-    if (sel || cur) g.drawRoundRect(180, y, 290, 42, 8, cur ? GREEN : BLUE);
+    g.fillRoundRect(180, y, 290, 42, 8, cur ? 0x0B2218 : sel ? SEL : CARD);
+    if (sel || cur) g.drawRoundRect(180, y, 290, 42, 8, cur ? GREEN : YELLOW);
     chip(g, 190, y + 6, 44, bms::BRAND[f.brand], f.brand ? 0x13283A : CHIP, f.brand ? BLUE : MUTED2);
     g.text(242, y + 19, f.name, F13B, TEXT);
     g.text(242, y + 36, f.mac, F10, MUTED);

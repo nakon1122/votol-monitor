@@ -1656,6 +1656,7 @@ void loop() {
     if (redraw) needFull = true;
   }
   touchDown = down;
+  S.wStage = (uint8_t)vlink::writeStage(); S.wTry = (uint8_t)vlink::writeTry();
   if (ui::tick(now)) needFull = true;
   // draw
   if (needFull) {

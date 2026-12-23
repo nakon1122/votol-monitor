@@ -123,7 +123,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     shots = render()
     for f in OUT.glob('*.png'):
-        if not f.name.startswith(('web_', 's3web_')): f.unlink()
+        if not f.name.startswith(('web_', 's3web_', 'pc_', 'wscan_')): f.unlink()
     for name, im in shots:
         im.resize((W * 2, H * 2), Image.NEAREST).save(OUT / f'{name}.png')
     sheet(OUT / 'ALL_SCREENS.png', [x for x in shots if not x[0].startswith('en_')])

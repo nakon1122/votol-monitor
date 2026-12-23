@@ -9,7 +9,7 @@
 #include "fonts_vlw.h"
 #include "thai_shape.h"
 #include "i18n.h"
-inline bool fontThai(int f) { return f == F10 || f == F11 || f == F11B || f == F13 || f == F13B || f == F15B; }
+inline bool fontThai(int f) { return f == F10 || f == F11 || f == F11B || f == F13 || f == F13B || f == F15B || f == F18B; }
 
 // Text anchors (x is left/centre/right, y is always the BASELINE).
 enum Align : uint8_t { AL_L, AL_C, AL_R };

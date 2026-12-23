@@ -20,13 +20,13 @@ static uint32_t menuAt = 0, nowMs = 0;
 static bool menuDirty = false;
 
 // ------------------------------------------------------------- colours ----
-static const uint32_t BG = 0x05070A, BAR = 0x0B1016, CARD = 0x0F161E, CARD2 = 0x0E1419,
-                      TRACK = 0x18212B, LINE = 0x2A3640, TEXT = 0xE8EDF2, MUTED = 0x6E7C89,
-                      MUTED2 = 0x7F8C99, SUB = 0xB8C4CF, DIM = 0x4A5763, CHIP = 0x1A222B,
-                      GREEN = 0x00E08A, YELLOW = 0xFFC400, RED = 0xFF3B30, BLUE = 0x4FC3FF,
-                      DARKRED = 0x3A1414, DARKGREEN = 0x00331F;
+static const uint32_t BG = 0x101418, BAR = 0x181C20, CARD = 0x202428, CARD2 = 0x202428,
+                      TRACK = 0x303438, LINE = 0x404448, TEXT = 0xF6F7F8, MUTED = 0xA0A8B0,
+                      MUTED2 = 0xA9B0B8, SUB = 0xD5DADF, DIM = 0x666E77, CHIP = 0x30383F,
+                      GREEN = 0x4ADE97, YELLOW = 0xFF6A1A /* the accent: orange */, WARN = 0xFFC23D, RED = 0xFF5A52, BLUE = 0x6CC8FF,
+                      DARKRED = 0x3A1A1D, DARKGREEN = 0x12331F, SEL = 0x33200F /* selected row */;
 static const char *const GEAR_CH = "LMHS";
-static const char *const DASH_NAME[3] = {"A Sport Arc", "B Digital Race", "C Twin Gauge"};
+static const char *const DASH_NAME[3] = {"A One Arc", "B Digital Race", "C Twin Gauge"};
 
 static uint32_t mix(uint32_t a, uint32_t b, float t) {
   if (t < 0) t = 0;
@@ -37,7 +37,7 @@ static uint32_t mix(uint32_t a, uint32_t b, float t) {
   return (uint32_t)(r << 16 | g << 8 | bl);
 }
 static uint32_t speedColor(float f) {  // green -> yellow -> red
-  return f < 0.6f ? mix(GREEN, YELLOW, f / 0.6f) : mix(YELLOW, RED, (f - 0.6f) / 0.4f);
+  return f < 0.6f ? mix(GREEN, WARN, f / 0.6f) : mix(WARN, RED, (f - 0.6f) / 0.4f);
 }
 static void pt(int cx, int cy, float r, float deg, int &x, int &y) {
   x = cx + (int)lroundf(r * cosf(deg * (float)M_PI / 180));
@@ -78,7 +78,7 @@ static void icGauge(Gfx &g, int cx, int cy, uint32_t c) {
 static void icFlag(Gfx &g, int cx, int cy, uint32_t c) {
   thick(g, cx - 8, cy - 10, cx - 8, cy + 10, c);
   g.fillRect(cx - 6, cy - 10, 15, 10, c);
-  for (int r = 0; r < 2; r++) for (int k = 0; k < 3; k++) if ((r + k) & 1) g.fillRect(cx - 6 + k * 5, cy - 10 + r * 5, 5, 5, 0x121A23);
+  for (int r = 0; r < 2; r++) for (int k = 0; k < 3; k++) if ((r + k) & 1) g.fillRect(cx - 6 + k * 5, cy - 10 + r * 5, 5, 5, CARD);
 }
 static void icBars(Gfx &g, int cx, int cy, uint32_t c) {
   g.fillRoundRect(cx - 10, cy + 1, 5, 9, 1, c);
@@ -144,7 +144,7 @@ static Vals vals(const UiState &s) {
   return v;
 }
 static void statusText(const UiState &s, char *out, uint32_t &col, uint32_t &bg) {
-  if (!s.linked && s.speedOk) { strcpy(out, "GPS"); col = BLUE; bg = 0x13202A; return; }
+  if (!s.linked && s.speedOk) { strcpy(out, "GPS"); col = BLUE; bg = SEL; return; }
   if (!s.linked) { strcpy(out, "NO LINK"); col = MUTED2; bg = CHIP; return; }
   if (s.live.faults) { strcpy(out, "FAULT"); col = TEXT; bg = RED; return; }
   uint8_t st = s.live.status < 8 ? s.live.status : 0;
@@ -205,91 +205,94 @@ static uint32_t gradFill(float f, void *) { return speedColor(f); }
 static uint32_t solidFill(float, void *c) { return *(uint32_t *)c; }
 
 // ============================================================ DASH A ======
+// "One arc": the speed as large as it fits, one orange arc, four plain cards.
 static float lastA = -1, lastC1 = -1, lastC2 = -1;
-static const int AX = 160, AY = 182, AR = 118;
-static float angA(const UiState &s, const Settings &c) {
-  float f = s.speedOk ? s.kmh / c.maxKmh : 0;
-  return 135 + 270 * fminf(fmaxf(f, 0), 1);
+static bool lastHot = false;
+static const int AX = 240, AY = 205, AR = 174, AW = 26;  // centre, outer radius, width of the arc
+static const char *modeName(const UiState &s) {
+  static const char *const N[4] = {"Slow", "Medium", "Fast", "Sport"};
+  return s.linked ? N[s.live.gear() & 3] : "--";
+}
+static const char *bikeState(const UiState &s, uint32_t &col) {
+  col = TEXT;
+  if (!s.linked) { col = s.speedOk ? BLUE : MUTED2; return s.speedOk ? "GPS only" : "No controller"; }
+  if (s.live.faults) { col = RED; return "Fault"; }
+  if (s.live.amp < -1) { col = GREEN; return "Charging back"; }
+  switch (s.live.status) {
+  case ST_RUN: col = GREEN; return "Riding";
+  case ST_BRAKE: col = BLUE; return "Braking";
+  case ST_IDLE: return "Standing still";
+  default: return STATUS_NAMES[s.live.status < 8 ? s.live.status : 0];
+  }
+}
+static void fact(Gfx &g, int i, const char *label, const char *val, const char *unit, float f, uint32_t col, const char *word, const char *extra) {
+  const int x = 6 + i * 118, y = 214, w = 114, h = 84;
+  g.boxed(x, y, w, h, BG, [&] {
+    g.fillRoundRect(x, y, w, h, 10, CARD);
+    g.text(x + 10, y + 18, label, F13, SUB);
+    g.text(x + 10, y + 45, val, F24B, TEXT);
+    g.text(x + 14 + g.textWidth(val, F24B), y + 45, unit, F13, MUTED2);
+    g.fillRoundRect(x + 10, y + 53, w - 20, 6, 3, TRACK);
+    int bw = (int)((w - 20) * fminf(fmaxf(f, 0), 1));
+    if (bw > 0) g.fillRoundRect(x + 10, y + 53, bw < 6 ? 6 : bw, 6, 3, col);
+    g.text(x + 10, y + 77, word, F11B, col);
+    g.text(x + w - 10, y + 77, extra, F11B, SUB, AL_R);
+  });
 }
 static void dashA(Gfx &g, const UiState &s, const Settings &c, bool full) {
   Vals v = vals(s);
-  char st[48]; uint32_t sc, sb;
-  statusText(s, st, sc, sb);
+  const float f = s.speedOk ? fminf(fmaxf(s.kmh / c.maxKmh, 0), 1) : 0, a = 180 + 180 * f;
+  const bool hot = f > 0.9f;
+  uint32_t acol = hot ? 0xFF3B30 : YELLOW;
   if (full) {
     g.fillRect(0, 0, 480, 320, BG);
-    g.fillRect(0, 0, 480, 30, BAR);
-    brand(g, 10, 0);
-    // track + ticks
-    g.fillArc(AX, AY, AR - 8, AR + 8, 135, 405, TRACK);
-    int x, y;
-    pt(AX, AY, AR, 405, x, y); g.fillCircle(x, y, 8, TRACK);
-    pt(AX, AY, AR, 135, x, y); g.fillCircle(x, y, 8, GREEN);
-    for (int i = 0; i <= 12; i++) {
-      float a = 135 + 270 * i / 12.0f;
-      bool big = i % 2 == 0;
-      int x0, y0, x1, y1;
-      pt(AX, AY, AR - 14, a, x0, y0);
-      pt(AX, AY, AR - (big ? 24 : 19), a, x1, y1);
-      g.drawLine(x0, y0, x1, y1, big ? 0x9AA7B3 : 0x3A4652);
-      if (big) {
-        char t[24]; snprintf(t, sizeof t, T("%d"), c.maxKmh * i / 12);
-        pt(AX, AY, AR - 36, a, x, y);
-        g.textMid(x, y, t, F10, MUTED, AL_C);
-      }
+    g.text(10, 20, "DRIVE MODE", F13, MUTED);
+    g.text(470, 20, "BIKE", F13, MUTED, AL_R);
+    const int n = c.maxKmh <= 100 ? 5 : 6;
+    for (int i = 1; i < n; i++) {  // 0 and the top value sit under the ends of the arc
+      int x, y; pt(AX, AY, AR + 15, 180 + 180.0f * i / n, x, y);
+      char t[24]; snprintf(t, sizeof t, "%d", c.maxKmh * i / n);
+      g.textMid(x, y, t, F13, MUTED, AL_C);
     }
-    g.text(AX, AY + 44, "km/h", F13, MUTED2, AL_C);
-    lastA = 135;
+    g.textMid(AX - AR - 15, AY - 6, "0", F13, MUTED, AL_C);
+    { char t[24]; snprintf(t, sizeof t, "%d", c.maxKmh); g.textMid(AX + AR + 17, AY - 6, t, F13, MUTED, AL_C); }
+    lastA = 180;
   }
-  float a = angA(s, c);
-  band(g, AX, AY, AR - 8, AR + 8, 135, 405, full ? 135 : lastA, a, a, TRACK, gradFill, nullptr);
-  lastA = a;
-  g.boxed(186, 6, 76, 18, BAR, [&] {
-    g.fillRoundRect(186, 6, 76, 18, 9, sb);
-    g.textMid(224, 15, st, F11B, sc, AL_C);
+  bool all = full || hot != lastHot;
+  band(g, AX, AY, AR - AW, AR, 180, 360, all ? 180 : lastA, all ? 360 : a, a, TRACK, solidFill, &acol);
+  lastA = a; lastHot = hot;
+  g.boxed(10, 28, 100, 26, BG, [&] { g.text(10, 47, modeName(s), F18B, YELLOW); });
+  uint32_t sc; const char *st = bikeState(s, sc);
+  g.boxed(360, 28, 110, 26, BG, [&] { g.text(470, 47, st, g.textWidth(T(st), F18B) > 108 ? F13B : F18B, sc, AL_R); });
+  g.boxed(152, 84, 176, 78, BG, [&] { g.text(AX, 157, v.kmh, F96B, s.speedOk ? TEXT : DIM, AL_C); });
+  g.boxed(104, 170, 272, 34, BG, [&] {
+    if (s.linked && s.live.faults) {
+      char ft[256]; faultTextT(s.live.faults, ft, sizeof ft);
+      g.fillRoundRect(104, 172, 272, 30, 8, 0xB3261E);
+      g.textMid(AX, 187, ft, g.textWidth(ft, F13B) > 260 ? F10 : F13B, 0xFFFFFF, AL_C);
+    } else g.text(AX, 191, "km/h", F15B, SUB, AL_C);
   });
-  g.boxed(366, 6, 104, 18, BAR, [&] { gears(g, 366, 6, 22, s); });
-  g.boxed(88, 128, 144, 80, BG, [&] {
-    g.text(AX, AY + 20, v.kmh, s.kmh >= 99.5f ? F72B : F86B, s.speedOk ? TEXT : DIM, AL_C);
-  });
-  g.boxed(100, 258, 120, 22, BG, [&] {
-    char t[72]; snprintf(t, sizeof t, T("%s rpm"), v.rpm);
-    g.text(AX, AY + 92, t, F13B, SUB, AL_C);
-  });
-  // right tiles
-  const int X = 318, W = 152, BW = 132;
-  auto tile = [&](int y, int h, const char *label, const char *val, const char *unit, uint32_t col) {
-    g.fillRoundRect(X, y, W, h, 8, CARD);
-    g.text(X + 10, y + 16, label, F10, MUTED);
-    g.text(X + 10, y + 42, val, F24B, col);
-    g.text(X + 14 + g.textWidth(val, F24B), y + 42, unit, F13, MUTED2);
+  const bool ok = s.linked, back = ok && s.live.amp < -1;
+  char soc[24], volt[24], amp[24], kw[24];
+  if (ok) {
+    snprintf(soc, sizeof soc, "%d", s.soc); snprintf(volt, sizeof volt, "%.1f V", s.live.volt);
+    snprintf(amp, sizeof amp, "%d A", (int)lroundf(s.live.amp)); snprintf(kw, sizeof kw, "%.1f", fabsf(s.kw));
+  } else { strcpy(soc, "--"); strcpy(kw, "--"); volt[0] = amp[0] = 0; }
+  uint32_t bc = s.soc < 15 ? RED : s.soc < 30 ? WARN : GREEN;
+  fact(g, 0, s.bms.link == bms::L_ONLINE && s.bms.have ? "Battery (BMS)" : "Battery", soc, "%", ok ? s.soc / 100.0f : 0, bc,
+       !ok ? "" : s.soc < 15 ? "Nearly empty" : s.soc < 30 ? "Low" : "Normal", volt);
+  fact(g, 1, back ? "Charging back" : "Power in use", kw, "kW", ok ? fabsf(s.live.amp) / c.maxAmp * (back ? 4 : 1) : 0, back ? GREEN : YELLOW, "", amp);
+  auto heat = [&](int i, const char *label, const char *val, int t, int warn, int bad, float top) {
+    fact(g, i, label, val, "°C", ok ? t / top : 0, t >= bad ? RED : t >= warn ? WARN : GREEN, !ok ? "" : t >= bad ? "Too hot" : t >= warn ? "Getting warm" : "Normal", "");
   };
-  g.boxed(X, 40, W, 62, BG, [&] {
-    tile(40, 62, "BATTERY", v.volt, "V", TEXT);
-    g.text(X + W - 10, 56, v.soc, F11B, GREEN, AL_R);
-    g.fillRoundRect(X + 10, 90, BW, 6, 3, 0x1D2731);
-    if (s.linked) g.fillRoundRect(X + 10, 90, BW * s.soc / 100, 6, 3, s.soc < 15 ? RED : GREEN);
-  });
-  g.boxed(X, 108, W, 62, BG, [&] {
-    tile(108, 62, s.live.amp < 0 && s.linked ? "REGEN" : "CURRENT", v.amp, "A", s.live.amp < 0 ? GREEN : YELLOW);
-    g.fillRoundRect(X + 10, 158, BW, 6, 3, 0x1D2731);
-    float f = s.linked ? fminf(fabsf(s.live.amp) / c.maxAmp, 1) : 0;
-    g.fillRoundRect(X + 10, 158, (int)(BW * f), 6, 3, s.live.amp < 0 ? GREEN : YELLOW);
-  });
-  g.boxed(X, 176, W, 52, BG, [&] { tile(176, 52, "POWER", v.kw, "kW", BLUE); });
-  g.boxed(X, 234, W, 46, BG, [&] {
-    g.fillRoundRect(X, 234, W, 46, 8, CARD);
-    g.text(X + 10, 250, "CTRL", F10, MUTED);
-    g.text(X + 82, 250, "MOTOR", F10, MUTED);
-    char t[36];
-    snprintf(t, sizeof t, T("%s°C"), v.tc); g.text(X + 10, 272, t, F18B, s.live.tCtrl > 80 ? RED : TEXT);
-    snprintf(t, sizeof t, T("%s°C"), v.tm); g.text(X + 82, 272, t, F18B, s.live.tMotor > 100 ? RED : TEXT);
-  });
-  g.boxed(0, 292, 480, 28, BG, [&] {
+  heat(2, "Motor heat", v.tm, s.live.tMotor, 90, 120, 140);
+  heat(3, "Controller heat", v.tc, s.live.tCtrl, 70, 90, 120);
+  g.boxed(0, 301, 480, 19, BG, [&] {
     char t[192];
     snprintf(t, sizeof t, T("TRIP %.1f km   ODO %.0f km"), s.trip.distM / 1000, s.odoKm);
-    g.text(10, 310, t, F11, MUTED);
-    char f[256]; faultLine(s, f, sizeof f);
-    g.text(470, 310, f, s.live.faults && s.linked ? F11B : F11, s.live.faults && s.linked ? RED : MUTED, AL_R);
+    g.text(10, 314, t, F11, MUTED);
+    snprintf(t, sizeof t, T("%s rpm"), v.rpm);
+    g.text(470, 314, t, F11, MUTED, AL_R);
   });
 }
 
@@ -309,7 +312,7 @@ static void dashB(Gfx &g, const UiState &s, const Settings &c, bool full) {
   for (int i = 0; i < 30; i++) {
     float f = i / 30.0f;
     uint32_t col = f < .6f ? GREEN : f < .85f ? YELLOW : RED;
-    g.fillRoundRect(8 + (int)(i * 15.47f), 8, 12, 16, 2, i < lit ? col : 0x141A20);
+    g.fillRoundRect(8 + (int)(i * 15.47f), 8, 12, 16, 2, i < lit ? col : TRACK);
   }
   g.boxed(8, 28, 200, 16, BBG, [&] {
     char t[72]; snprintf(t, sizeof t, T("RPM %s"), v.rpm);
@@ -318,7 +321,7 @@ static void dashB(Gfx &g, const UiState &s, const Settings &c, bool full) {
   char st[48]; uint32_t sc, sb;
   statusText(s, st, sc, sb);
   g.boxed(10, 56, 70, 120, BBG, [&] {
-    g.fillRoundRect(10, 56, 70, 120, 10, 0x0E1318);
+    g.fillRoundRect(10, 56, 70, 120, 10, CARD);
     g.drawRoundRect(10, 56, 70, 120, 10, YELLOW);
     g.text(45, 78, "GEAR", F10, MUTED, AL_C);
     char t[2] = {s.linked ? GEAR_CH[s.live.gear()] : '-', 0};
@@ -330,7 +333,7 @@ static void dashB(Gfx &g, const UiState &s, const Settings &c, bool full) {
   g.boxed(390, 50, 84, 152, BBG, [&] {
     const int bx = 420, by = 56, bh = 130;
     const float lo = -0.25f * c.maxAmp, hi = (float)c.maxAmp;
-    g.fillRoundRect(bx, by, 22, bh, 4, 0x141A20);
+    g.fillRoundRect(bx, by, 22, bh, 4, TRACK);
     int zy = by + (int)(bh * hi / (hi - lo));
     float a = s.linked ? fmaxf(lo, fminf(hi, s.live.amp)) : 0;
     int vy = by + (int)(bh * (hi - a) / (hi - lo));
@@ -347,7 +350,7 @@ static void dashB(Gfx &g, const UiState &s, const Settings &c, bool full) {
   for (int i = 0; i < 4; i++) {
     int x = 8 + i * 118;
     g.boxed(x, 216, 112, 76, BBG, [&] {
-      g.fillRoundRect(x, 216, 112, 76, 8, 0x0E1318);
+      g.fillRoundRect(x, 216, 112, 76, 8, CARD);
       g.text(x + 10, 234, lab[i], F10, MUTED);
       char val[48]; const char *u = ""; uint32_t col = TEXT;
       if (i == 0) { strcpy(val, v.volt); u = "V"; }
@@ -358,7 +361,7 @@ static void dashB(Gfx &g, const UiState &s, const Settings &c, bool full) {
       g.text(x + 13 + g.textWidth(val, F24B), 264, u, F13, MUTED2);
       if (i == 0) {
         g.text(x + 102, 234, v.soc, F11B, GREEN, AL_R);
-        g.fillRoundRect(x + 10, 276, 92, 5, 2, 0x1D2731);
+        g.fillRoundRect(x + 10, 276, 92, 5, 2, TRACK);
         if (s.linked) g.fillRoundRect(x + 10, 276, 92 * s.soc / 100, 5, 2, s.soc < 15 ? RED : GREEN);
       }
       if (i == 3) g.text(x + 10, 284, "ctrl/motor", F10, MUTED);
@@ -393,7 +396,7 @@ static void dashC(Gfx &g, const UiState &s, const Settings &c, bool full) {
     g.fillRect(0, 0, 480, 28, BAR);
     brand(g, 10, -1);
     for (int cx : {LX, RX}) {
-      g.fillCircle(cx, Y0, R + 10, 0x0B1117);
+      g.fillCircle(cx, Y0, R + 10, BAR);
       g.fillArc(cx, Y0, R - 5, R + 5, 140, 400, TRACK);
     }
     float t1[5] = {0, c.maxKmh * .25f, c.maxKmh * .5f, c.maxKmh * .75f, (float)c.maxKmh};
@@ -422,15 +425,15 @@ static void dashC(Gfx &g, const UiState &s, const Settings &c, bool full) {
     g.textMid(210, 14, st, F11B, sc == TEXT ? RED : sc);
   });
   g.boxed(356, 4, 116, 20, BAR, [&] { gears(g, 356, 5, 26, s); });
-  g.boxed(LX - 46, Y0 - 44, 92, 60, 0x0B1117, [&] { g.text(LX, Y0 + 14, v.kmh, s.kmh >= 99.5f ? F38B : F56B, s.speedOk ? TEXT : DIM, AL_C); });
-  g.boxed(RX - 46, Y0 - 44, 92, 60, 0x0B1117, [&] {
+  g.boxed(LX - 46, Y0 - 44, 92, 60, BAR, [&] { g.text(LX, Y0 + 14, v.kmh, s.kmh >= 99.5f ? F38B : F56B, s.speedOk ? TEXT : DIM, AL_C); });
+  g.boxed(RX - 46, Y0 - 44, 92, 60, BAR, [&] {
     char t[24]; snprintf(t, sizeof t, T("%d"), s.linked ? (int)lroundf(s.live.amp) : 0);
     g.text(RX, Y0 + 14, s.linked ? t : "--", fabsf(s.live.amp) >= 99.5f ? F38B : F56B, s.linked ? TEXT : DIM, AL_C);
   });
-  g.boxed(LX - 44, Y0 + 66, 88, 18, 0x0B1117, [&] {
+  g.boxed(LX - 44, Y0 + 66, 88, 18, BAR, [&] {
     char t[72]; snprintf(t, sizeof t, T("%s rpm"), v.rpm); g.text(LX, Y0 + 80, t, F13B, SUB, AL_C);
   });
-  g.boxed(RX - 44, Y0 + 66, 88, 18, 0x0B1117, [&] {
+  g.boxed(RX - 44, Y0 + 66, 88, 18, BAR, [&] {
     char t[72]; snprintf(t, sizeof t, T("%s kW"), v.kw); g.text(RX, Y0 + 80, t, F13B, BLUE, AL_C);
   });
   g.boxed(224, 64, 32, 126, BG, [&] {
@@ -472,15 +475,15 @@ static Btn menuBtn(int k) {
   return {6 + k * (w + 6), 262, w, 52};
 }
 static void drawMenu(Gfx &g, const UiState &s, const Settings &c) {
-  g.fillRect(0, 252, 480, 68, 0x080C11);
-  g.fillRect(0, 252, 480, 2, 0x1A2430);
+  g.fillRect(0, 252, 480, 68, BAR);
+  g.fillRect(0, 252, 480, 2, LINE);
   g.fillRoundRect(216, 255, 48, 3, 1, LINE);  // grab handle
-  static const uint32_t IC[6] = {BLUE, YELLOW, GREEN, 0xFF8A3D, 0x3DDC97, SUB};
+  static const uint32_t IC[6] = {YELLOW, TEXT, TEXT, TEXT, TEXT, TEXT};
   for (int k = 0; k < MENU_N; k++) {
     int i = MENU_ID[k];
     Btn b = menuBtn(k);
-    g.fillRoundRect(b.x, b.y, b.w, b.h, 10, 0x121A23);
-    g.drawRoundRect(b.x, b.y, b.w, b.h, 10, 0x1E2A36);
+    g.fillRoundRect(b.x, b.y, b.w, b.h, 10, CARD);
+    g.drawRoundRect(b.x, b.y, b.w, b.h, 10, CARD);
     int cx = b.x + b.w / 2, cy = b.y + 16;
     switch (i) {
     case 0: icGauge(g, cx, cy, IC[i]); break;
@@ -488,18 +491,18 @@ static void drawMenu(Gfx &g, const UiState &s, const Settings &c) {
     case 2: icBars(g, cx, cy, IC[i]); break;
     case 3: icSliders(g, cx, cy, IC[i]); break;
 #ifndef VOTOL_NO_BMS
-    case 4: icBatt(g, cx, cy, IC[i], 0x121A23, s.bms.have ? s.bms.live.soc / 100 : 0.6f); break;
+    case 4: icBatt(g, cx, cy, IC[i], CARD, s.bms.have ? s.bms.live.soc / 100 : 0.6f); break;
 #endif
-    default: icGear(g, cx, cy, IC[i], 0x121A23); break;
+    default: icGear(g, cx, cy, IC[i], CARD); break;
     }
-    g.text(cx, b.y + 44, i == 0 ? DASH_NAME[c.dash] + 2 : MENU[i], i == 0 ? F10 : F11B, i == 0 ? BLUE : TEXT, AL_C);
+    g.text(cx, b.y + 44, i == 0 ? DASH_NAME[c.dash] + 2 : MENU[i], F11B, i == 0 ? YELLOW : TEXT, AL_C);
     // little dots: unsaved tune changes / BMS alarm / firmware update / cloud not linked yet
     uint32_t dot = 0;
     if (i == 3 && changedCount(s)) dot = YELLOW;
     if (i == 4 && (s.bms.live.alarms || s.bms.link == bms::L_LOST)) dot = RED;
     if (i == 5 && s.updAvailable) dot = YELLOW;
     else if (i == 5 && !s.cloudCfg) dot = BLUE;
-    if (dot) { g.fillCircle(b.x + b.w - 11, b.y + 10, 5, 0x121A23); g.fillCircle(b.x + b.w - 11, b.y + 10, 4, dot); }
+    if (dot) { g.fillCircle(b.x + b.w - 11, b.y + 10, 5, CARD); g.fillCircle(b.x + b.w - 11, b.y + 10, 4, dot); }
   }
 }
 
@@ -508,13 +511,13 @@ static const Btn BACK = {0, 0, 96, 32};
 static void header(Gfx &g, const char *title, const char *right = nullptr, uint32_t rc = MUTED2) {
   g.fillRect(0, 0, 480, 320, BG);
   g.fillRect(0, 0, 480, 32, BAR);
-  g.text(12, 21, "< DASH", F13B, BLUE);
+  g.text(12, 21, "< BACK", F13B, YELLOW);
   g.text(240, 21, title, F15B, TEXT, AL_C);
   if (right) g.text(470, 21, right, F11, rc, AL_R);
 }
 
 // ============================================================ DRAG ========
-static const Btn DB[4] = {{10, 282, 110, 30}, {130, 282, 110, 30}, {250, 282, 110, 30}, {370, 282, 100, 30}};
+static const Btn DB[4] = {{10, 280, 110, 34}, {130, 280, 110, 34}, {250, 280, 110, 34}, {370, 280, 100, 34}};
 static void dragTop(Gfx &g, const UiState &s, const char *state, uint32_t col) {
   g.fillRect(0, 0, 480, 28, BAR);
   bolt(g, 10, 4, 1, YELLOW);
@@ -524,17 +527,17 @@ static void dragTop(Gfx &g, const UiState &s, const char *state, uint32_t col) {
   int st = s.drag->state;
   bool ran = st == DragTimer::RUN || st == DragTimer::DONE || st == DragTimer::ABORTED;
   const char *tn = ride::TARGET_NAME[ride::targetIx(ran ? s.drag->r.n : s.best.n)];
-  g.fillRoundRect(68, 5, 70, 18, 9, 0x13202A);
+  g.fillRoundRect(68, 5, 70, 18, 9, SEL);
   g.textMid(103, 14, tn, F11B, YELLOW, AL_C);
   g.fillRoundRect(196, 5, 88, 18, 9, col);
   g.fillRoundRect(197, 6, 86, 16, 8, BAR);
   g.textMid(240, 14, state, F11B, col, AL_C);
   char src[60];
   snprintf(src, sizeof src, s.src ? "SRC GPS %.0fHz" : "SRC RPM %.0fHz", s.src ? s.gpsHz : s.hz);
-  chip(g, 330, 5, 78, src, 0x13202A, BLUE);
+  chip(g, 326, 5, 84, src, CHIP, BLUE);
   char gp[48];
   if (s.gpsFix) snprintf(gp, sizeof gp, T("GPS %d"), s.gpsSats); else strcpy(gp, s.gpsSeen ? "GPS ..." : "GPS -");
-  chip(g, 412, 5, 60, gp, 0x161B21, s.gpsFix ? GREEN : DIM);
+  chip(g, 412, 5, 60, gp, CHIP, s.gpsFix ? GREEN : DIM);
 }
 // One line under the big READY/STOP text describing source and launch rule.
 static void dragHint(Gfx &g, const UiState &s, const Settings &c, int state) {
@@ -601,7 +604,7 @@ static void dragPage(Gfx &g, const UiState &s, const Settings &c, bool full) {
     if (full) {
       g.fillRect(0, 0, 480, 320, BG);
       dragTop(g, s, "RUN", YELLOW);
-      button(g, {10, 282, 460, 30}, "ABORT", DARKRED, RED);
+      button(g, {10, 280, 460, 34}, "ABORT", DARKRED, RED);
     }
     g.boxed(10, 34, 300, 70, BG, [&] {
       char t[48]; snprintf(t, sizeof t, T("%.2f"), d.elapsed(s.now));
@@ -719,7 +722,7 @@ static void dragHist(Gfx &g, const UiState &s) {
 }
 
 // ============================================================ LOG =========
-static const Btn LB[3] = {{10, 282, 148, 30}, {166, 282, 148, 30}, {322, 282, 148, 30}};
+static const Btn LB[3] = {{10, 280, 148, 34}, {166, 280, 148, 34}, {322, 280, 148, 34}};
 static void logPage(Gfx &g, const UiState &s, const Settings &c) {
   char r[144];
   snprintf(r, sizeof r, T("%s"), s.sd ? T("SD card") : T("internal"));
@@ -739,8 +742,8 @@ static void logPage(Gfx &g, const UiState &s, const Settings &c) {
   for (int i = 0; i < 6; i++) {
     int x = 22 + i * 76;
     char b[48]; snprintf(b, sizeof b, i == 0 ? "%.2f" : "%.0f", val[i]);
-    g.text(x, 104, b, F18B, i == 3 ? YELLOW : TEXT);
-    g.text(x, 115, lab[i], F10, MUTED);
+    g.text(x, 102, b, F18B, i == 3 ? YELLOW : TEXT);
+    g.text(x, 116, lab[i], F10, MUTED);
   }
   g.text(14, 140, "TRIPS", F10, MUTED);
   if (!s.tripN) g.text(240, 200, "No trips recorded yet", F13, MUTED, AL_C);
@@ -785,7 +788,7 @@ static void graphPage(Gfx &g, const UiState &s) {
   g.fillCircle(140, 296, 4, YELLOW); g.text(150, 300, "current A (right)", F11, SUB);
   char b[144]; snprintf(b, sizeof b, T("%d s shown"), s.gN); g.text(470, 300, b, F11, MUTED, AL_R);
 }
-static const Btn FB = {322, 282, 148, 30};
+static const Btn FB = {322, 280, 148, 34};
 static void faultsPage(Gfx &g, const UiState &s) {
   header(g, "FAULT LOG");
   const int cols[5] = {14, 98, 330, 390, 440};
@@ -820,133 +823,162 @@ static int changedCount(const UiState &s) {
   return n;
 }
 static bool showAdv = false;
+// Group 6 = the values people change most, shown first.
+static const int GR_OFTEN = 6;
+static const char *const OFTEN[] = {"Busbar current", "Phase current", "Undervoltage", "Overvoltage", "Mid speed", "Low speed", "Rate of rise"};
+// The two voltage limits share their names with faults; here they are settings.
+static const char *pname(const ParamDef &d) {
+  return !strcmp(d.name, "Overvoltage") ? "Overvoltage cut-off" : !strcmp(d.name, "Undervoltage") ? "Undervoltage cut-off" : d.name;
+}
+static const char *groupName(int grp) { return grp == GR_OFTEN ? "Changed often" : GROUPS[grp]; }
 static int groupFields(int grp, int *idx) {
   int n = 0;
+  if (grp == GR_OFTEN) {
+    for (const char *o : OFTEN) for (int i = 0; i < PARAM_COUNT; i++) if (!strcmp(PARAMS[i].name, o)) { idx[n++] = i; break; }
+    return n;
+  }
   for (int i = 0; i < PARAM_COUNT; i++)
     if (!strcmp(PARAMS[i].group, GROUPS[grp]) && (showAdv || !PARAMS[i].adv)) idx[n++] = i;
   return n;
 }
-static const Btn ADV_BTN = {360, 0, 120, 32};
-static const Btn TB[3] = {{10, 282, 148, 30}, {166, 282, 148, 30}, {322, 282, 148, 30}};
-static Btn groupBtn(int i) { return {10 + (i % 3) * 154, 102 + (i / 3) * 62, 146, 56}; }
-static const Btn LAUNCH_BAR = {10, 228, 316, 46}, CLOUD_BTN = {334, 228, 136, 46};
+static const Btn ADV_BTN = {340, 0, 140, 34};
+static const Btn TB[3] = {{10, 276, 110, 38}, {128, 276, 110, 38}, {246, 276, 224, 38}};
+// 3 x 3 tiles: changed often, the 6 groups, launch profile, cloud tuning
+static Btn tile(int k) { return {10 + (k % 3) * 155, 88 + (k / 3) * 62, 150, 57}; }
+static Btn groupBtn(int i) { return tile(i == GR_OFTEN ? 0 : i + 1); }
+static const Btn LAUNCH_BAR = tile(7), CLOUD_BTN = tile(8);
 static void tunePage(Gfx &g, const UiState &s, const Settings &c) {
   header(g, "TUNE CONTROLLER", showAdv ? "ADVANCED: ON" : "ADVANCED: OFF", showAdv ? YELLOW : MUTED2);
   bool have = s.params.complete();
-  g.fillRoundRect(10, 40, 460, 56, 8, CARD);
   char t[256];
-  if (have) {
-    snprintf(t, sizeof t, T("Parameters read %s · check %05X"), s.paramsWhen, (unsigned)s.params.checkSum());
-    g.text(22, 60, t, F13B, TEXT);
-    snprintf(t, sizeof t, s.backupN ? T("Backup #%u saved before any change · %d backups kept") : T("No backup yet"), s.backupN ? s.backups[0].id : 0, s.backupN);
-    g.text(22, 82, t, F11, s.backupN ? GREEN : YELLOW);
-  } else {
-    g.text(22, 60, s.busy ? "Reading parameters..." : "Parameters not read yet", F13B, s.busy ? YELLOW : TEXT);
-    g.text(22, 82, "Stop the bike, switch on, then press READ", F11, SUB);
-  }
-  if (s.msg[0]) {
-    uint32_t mc = s.msgKind == 1 ? GREEN : s.msgKind == 2 ? RED : YELLOW;
-    g.text(458, 60, s.msg, F11B, mc, AL_R);
-  }
-  for (int i = 0; i < GROUP_COUNT; i++) {
-    Btn b = groupBtn(i);
+  if (have) snprintf(t, sizeof t, T("Values read at %s"), s.paramsWhen);
+  else snprintf(t, sizeof t, "%s", T(s.busy ? "Reading parameters..." : "Parameters not read yet"));
+  g.text(12, 54, t, F15B, s.busy ? YELLOW : TEXT);
+  if (s.msg[0]) g.text(12, 76, s.msg, F13B, s.msgKind == 1 ? GREEN : s.msgKind == 2 ? RED : WARN);
+  else if (have) {
+    snprintf(t, sizeof t, s.backupN ? T("Old values are kept as backup #%d") : T("No backup yet"), s.backupN ? s.backups[0].id : 0);
+    g.text(12, 76, t, F13, MUTED);
+  } else g.text(12, 76, "Stop the bike, switch on, then press READ", F13, SUB);
+  auto box = [&](const Btn &b, const char *name, const char *sub, uint32_t sc, bool on, uint32_t bg) {
+    g.fillRoundRect(b.x, b.y, b.w, b.h, 10, bg);
+    g.text(b.x + 12, b.y + 25, name, F15B, on ? TEXT : DIM);
+    g.text(b.x + 12, b.y + 45, sub, F11, sc);
+  };
+  for (int i = 0; i <= GROUP_COUNT; i++) {
     int idx[64], n = groupFields(i, idx), ch = 0;
     for (int k = 0; k < n && have; k++)
       if (getRaw(s.edit, PARAMS[idx[k]]) != getRaw(s.params.b, PARAMS[idx[k]])) ch++;
-    g.fillRoundRect(b.x, b.y, b.w, b.h, 8, have ? CHIP : CARD2);
-    g.text(b.x + 12, b.y + 24, GROUPS[i], F15B, have ? TEXT : DIM);
-    char c[96]; snprintf(c, sizeof c, T("%d settings"), n);
-    if (ch) snprintf(c, sizeof c, T("%d settings · %d changed"), n, ch);
-    g.text(b.x + 12, b.y + 44, c, F10, ch ? YELLOW : MUTED);
+    char q[96];
+    if (ch) snprintf(q, sizeof q, T("%d changed"), ch); else snprintf(q, sizeof q, T("%d settings"), n);
+    Btn b = groupBtn(i);
+    box(b, groupName(i), q, ch ? YELLOW : MUTED, have, i == GR_OFTEN && have ? SEL : CARD);
+    if (ch) g.drawRoundRect(b.x, b.y, b.w, b.h, 10, YELLOW);
   }
-  g.fillRoundRect(LAUNCH_BAR.x, LAUNCH_BAR.y, LAUNCH_BAR.w, LAUNCH_BAR.h, 8, have ? 0x1A1408 : CARD2);
-  g.text(22, 247, "LAUNCH PROFILE", F13B, have ? YELLOW : DIM);
-  g.text(22, 264, "Street / Launch vs wheel spin", F10, MUTED);
-  g.text(314, 256, ">", F18B, have ? YELLOW : DIM, AL_R);
+  box(LAUNCH_BAR, "Launch values", "Street / launch", MUTED, have, CARD);
   // writing from the cloud page needs this switch on (reading is always allowed)
-  g.fillRoundRect(CLOUD_BTN.x, CLOUD_BTN.y, CLOUD_BTN.w, CLOUD_BTN.h, 8, c.cloudTune ? 0x0E2A1A : CARD);
-  g.text(CLOUD_BTN.x + 10, CLOUD_BTN.y + 18, "CLOUD TUNE", F10, MUTED);
-  g.text(CLOUD_BTN.x + 10, CLOUD_BTN.y + 37, c.cloudTune ? "ON" : "OFF", F13B, c.cloudTune ? GREEN : MUTED2);
+  box(CLOUD_BTN, "Tune via cloud", c.cloudTune ? "ON" : "OFF", c.cloudTune ? GREEN : MUTED, true, CARD);
   int ch = changedCount(s);
   button(g, TB[0], s.busy ? "READING..." : "READ", s.busy ? CARD2 : CHIP, TEXT);
   button(g, TB[1], "BACKUPS");
-  char w[72]; snprintf(w, sizeof w, ch ? T("WRITE (%d)") : T("WRITE"), ch);
-  button(g, TB[2], w, ch ? YELLOW : CARD2, ch ? 0x000000 : DIM);
+  char w[96]; if (ch) snprintf(w, sizeof w, T("Save to controller (%d)"), ch);
+  button(g, TB[2], ch ? w : "Save to controller", ch ? YELLOW : CARD2, ch ? 0x160800 : DIM, F15B);
 }
-static const Btn EB_MINUS = {346, 158, 58, 46}, EB_PLUS = {412, 158, 58, 46}, EB_STEP = {346, 212, 58, 30},
-                 EB_RESET = {412, 212, 58, 30}, EB_UP = {270, 282, 60, 30}, EB_DN = {270, 246, 60, 30},
-                 EB_DONE = {346, 282, 124, 30};
+static const Btn EB_MINUS = {336, 154, 64, 56}, EB_PLUS = {406, 154, 64, 56}, EB_STEP = {336, 216, 64, 40},
+                 EB_RESET = {406, 216, 64, 40}, EB_UP = {10, 280, 100, 34}, EB_DN = {116, 280, 100, 34},
+                 EB_DONE = {336, 276, 134, 38};
+static const int EROWS = 5, EROWH = 47;
 static void editPage(Gfx &g, const UiState &s) {
-  header(g, GROUPS[editGroup]);
+  header(g, groupName(editGroup));
   int idx[64], n = groupFields(editGroup, idx);
   if (editSel >= n) editSel = 0;
-  const int ROWS = 7;
   if (editSel < editTop) editTop = editSel;
-  if (editSel >= editTop + ROWS) editTop = editSel - ROWS + 1;
-  for (int r = 0; r < ROWS && editTop + r < n; r++) {
+  if (editSel >= editTop + EROWS) editTop = editSel - EROWS + 1;
+  for (int r = 0; r < EROWS && editTop + r < n; r++) {
     int i = editTop + r;
     const ParamDef &d = PARAMS[idx[i]];
-    int y = 40 + r * 34;
+    int y = 40 + r * EROWH;
     bool sel = i == editSel, ch = getRaw(s.edit, d) != getRaw(s.params.b, d);
-    g.fillRoundRect(10, y, 326, 30, 6, sel ? 0x13202A : CARD2);
-    if (sel) g.drawRoundRect(10, y, 326, 30, 6, BLUE);
-    g.textMid(20, y + 15, d.name, F13, TEXT);
+    g.fillRoundRect(10, y, 316, EROWH - 5, 9, sel ? SEL : CARD2);
+    if (sel) g.drawRoundRect(10, y, 316, EROWH - 5, 9, YELLOW);
     char v[72], u[96];
     formatValue(s.edit, d, v, sizeof v);
-    snprintf(u, sizeof u, T("%s %s"), v, d.unit);
-    g.textMid(326, y + 15, u, F13B, ch ? YELLOW : TEXT, AL_R);
+    snprintf(u, sizeof u, "%s %s", v, !strcmp(d.unit, "C") ? "°C" : d.unit);
+    int vw = g.textWidth(u, F15B);
+    g.textMid(20, y + 21, pname(d), g.textWidth(T(pname(d)), F13B) > 288 - vw ? F11 : F13B, TEXT);
+    g.textMid(316, y + 21, u, F15B, ch ? YELLOW : TEXT, AL_R);
   }
-  if (n > ROWS) {
-    char p[120]; snprintf(p, sizeof p, T("%d-%d / %d"), editTop + 1, editTop + ROWS < n ? editTop + ROWS : n, n);
-    g.text(14, 300, p, F11, MUTED);
-    button(g, {190, 282, 70, 30}, "UP"); button(g, EB_UP, "DOWN");
+  if (n > EROWS) {
+    button(g, EB_UP, "UP", CHIP, editTop ? TEXT : DIM); button(g, EB_DN, "DOWN", CHIP, editTop + EROWS < n ? TEXT : DIM);
+    char p[120]; snprintf(p, sizeof p, T("%d-%d / %d"), editTop + 1, editTop + EROWS < n ? editTop + EROWS : n, n);
+    g.text(228, 302, p, F13, MUTED);
   }
   // right panel: selected value
   const ParamDef &d = PARAMS[idx[editSel]];
-  g.fillRoundRect(346, 40, 124, 110, 8, CARD);
-  g.text(354, 58, d.name, F10, MUTED);
+  bool ch = getRaw(s.edit, d) != getRaw(s.params.b, d);
+  g.fillRoundRect(336, 40, 134, 108, 10, CARD);
   char v[72]; formatValue(s.edit, d, v, sizeof v);
-  g.text(408, 104, v, strlen(v) > 5 ? F24B : F38B, getRaw(s.edit, d) != getRaw(s.params.b, d) ? YELLOW : TEXT, AL_C);
-  g.text(408, 124, d.unit, F13, MUTED2, AL_C);
+  g.text(403, 88, v, strlen(v) > 5 ? F24B : F38B, ch ? YELLOW : TEXT, AL_C);
+  g.text(403, 110, !strcmp(d.unit, "C") ? "°C" : d.unit, F13, MUTED2, AL_C);
   char was[96], o[72]; formatValue(s.params.b, d, o, sizeof o);
   snprintf(was, sizeof was, T("was %s"), o);
-  g.text(408, 142, was, F10, MUTED, AL_C);
+  g.text(403, 134, was, F13, ch ? YELLOW : MUTED, AL_C);
   button(g, EB_MINUS, "-", CHIP, TEXT, F24B);
   button(g, EB_PLUS, "+", CHIP, TEXT, F24B);
-  char st[48]; snprintf(st, sizeof st, T("x%d"), editStep);
-  button(g, EB_STEP, st, CHIP, BLUE);
-  button(g, EB_RESET, "UNDO", CHIP, MUTED2);
-  button(g, EB_DONE, "DONE", 0x13202A, BLUE);
+  char st[48]; snprintf(st, sizeof st, "x%d", editStep);
+  button(g, EB_STEP, st, CHIP, TEXT, F15B);
+  button(g, EB_RESET, "UNDO", CHIP, ch ? TEXT : DIM);
+  button(g, EB_DONE, "DONE", YELLOW, 0x160800, F15B);
 }
-static const Btn CB_CANCEL = {10, 282, 148, 30}, CB_WRITE = {322, 282, 148, 30};
+static const Btn CB_CANCEL = {10, 276, 150, 38}, CB_WRITE = {246, 276, 224, 38};
+// Saving, step by step: send -> controller confirms -> read back (then compared).
+static void savingBody(Gfx &g, const UiState &s) {
+  static const char *const STEP[4] = {"Send the values to the controller", "Controller confirms", "Read back from the controller", "Same as what was set"};
+  int at = s.wStage ? s.wStage - 1 : 0;
+  for (int i = 0; i < 4; i++) {
+    int y = 72 + i * 46;
+    bool done = i < at, cur = i == at;
+    g.fillCircle(40, y, 14, done ? GREEN : cur ? YELLOW : TRACK);
+    if (done) icCheck(g, 40, y, 6, 0x04200F);
+    if (cur) g.fillCircle(40, y, 8, BG);
+    char t[160];
+    if (cur && s.wTry > 1) { snprintf(t, sizeof t, "%s (%d)", T(STEP[i]), s.wTry); g.textMid(68, y, t, F15B, TEXT); }
+    else g.textMid(68, y, STEP[i], F15B, done || cur ? TEXT : DIM);
+  }
+  g.text(240, 268, "Keep the key on until it is done", F13, MUTED, AL_C);
+}
+static int savingKey = -1;
 static void confirmPage(Gfx &g, const UiState &s) {
-  header(g, "WRITE PARAMETERS");
-  g.text(14, 54, "These values will be written to the controller:", F13, SUB);
-  int y = 74, shown = 0, n = changedCount(s);
-  for (int i = 0; i < PARAM_COUNT && shown < 6; i++) {
+  if (s.busy) { header(g, "Saving to the controller"); savingBody(g, s); savingKey = s.wStage * 8 + s.wTry; return; }
+  bool bad = s.msg[0] && s.msgKind == 2;
+  header(g, bad ? "Not all values were saved" : "Save to controller");
+  int n = changedCount(s), y = 40, shown = 0;
+  g.text(290, y + 14, bad ? "Controller has" : "Was", F11, MUTED, AL_R);
+  g.text(462, y + 14, bad ? "You set" : "New", F11, MUTED, AL_R);
+  y += 20;
+  for (int i = 0; i < PARAM_COUNT && shown < 5; i++) {
     const ParamDef &d = PARAMS[i];
     if (getRaw(s.edit, d) == getRaw(s.params.b, d)) continue;
-    char a[72], b[72], t[192];
+    char a[72], b[72], t[96];
     formatValue(s.params.b, d, a, sizeof a); formatValue(s.edit, d, b, sizeof b);
-    if (shown % 2 == 0) g.fillRect(6, y - 15, 468, 22, CARD2);
-    g.text(14, y, d.group, F11, MUTED);
-    g.text(100, y, d.name, F13, TEXT);
-    snprintf(t, sizeof t, T("%s  >  %s %s"), a, b, d.unit);
-    g.text(466, y, t, F13B, YELLOW, AL_R);
-    y += 22; shown++;
+    g.fillRoundRect(10, y, 460, 28, 6, CARD2);
+    snprintf(t, sizeof t, "%s %s", b, !strcmp(d.unit, "C") ? "°C" : d.unit);
+    g.textMid(20, y + 14, pname(d), g.textWidth(T(pname(d)), F13B) > 215 ? F11 : F13B, TEXT);
+    g.textMid(290, y + 14, a, F13, SUB, AL_R);
+    g.textMid(462, y + 14, t, F15B, YELLOW, AL_R);
+    y += 32; shown++;
   }
-  if (n > shown) { char t[96]; snprintf(t, sizeof t, T("+ %d more"), n - shown); g.text(14, y, t, F11, MUTED); }
-  g.fillRoundRect(10, 214, 460, 58, 8, 0x1A1408);
+  if (n > shown) { char t[96]; snprintf(t, sizeof t, T("+ %d more"), n - shown); g.text(20, y + 12, t, F11, MUTED); }
   bool stopped = s.linked && s.live.rpm == 0;
-  g.text(22, 234, stopped ? "Bike stopped (0 RPM)" : "Stop the bike first: writing needs 0 RPM", F13B, stopped ? GREEN : RED);
-  char t[256];
-  snprintf(t, sizeof t, T("A backup of the current values is kept (#%u). Values are read back to verify."), s.backupN ? s.backups[0].id : 0);
-  g.text(22, 256, t, F11, SUB);
-  if (s.msg[0]) g.text(240, 300, s.msg, F11B, s.msgKind == 1 ? GREEN : s.msgKind == 2 ? RED : YELLOW, AL_C);
-  button(g, CB_CANCEL, "CANCEL");
-  button(g, CB_WRITE, s.busy ? "WRITING..." : "WRITE", stopped && !s.busy ? YELLOW : CARD2, stopped ? 0x000000 : DIM);
+  if (bad) g.text(14, 246, s.msg, F13B, RED);
+  else {
+    char t[256]; snprintf(t, sizeof t, T("Old values are kept as backup #%d"), s.backupN ? s.backups[0].id : 0);
+    g.text(14, 246, t, F13, MUTED);
+  }
+  g.text(14, 266, stopped ? "Bike is standing still, ready to save" : "Stop the bike first: writing needs 0 RPM", F13B, stopped ? GREEN : WARN);
+  button(g, CB_CANCEL, bad ? "Edit again" : "CANCEL");
+  button(g, CB_WRITE, bad ? "Try again" : "Save to controller", stopped && n ? YELLOW : CARD2, stopped && n ? 0x160800 : DIM, F15B);
 }
-static const Btn BB_RESTORE = {322, 282, 148, 30};
+static const Btn BB_RESTORE = {322, 280, 148, 34};
 static void backupsPage(Gfx &g, const UiState &s) {
   header(g, "PARAMETER BACKUPS");
   g.text(14, 54, "Saved automatically on every read that differs from the last backup.", F11, SUB);
@@ -955,8 +987,8 @@ static void backupsPage(Gfx &g, const UiState &s) {
     const BackupRow &b = s.backups[i];
     int y = 64 + i * 27;
     bool sel = i == backupSel;
-    g.fillRoundRect(10, y, 460, 24, 5, sel ? 0x13202A : (i % 2 ? BG : CARD2));
-    if (sel) g.drawRoundRect(10, y, 460, 24, 5, BLUE);
+    g.fillRoundRect(10, y, 460, 24, 5, sel ? SEL : (i % 2 ? BG : CARD2));
+    if (sel) g.drawRoundRect(10, y, 460, 24, 5, YELLOW);
     char t[144];
     snprintf(t, sizeof t, T("#%u"), b.id); g.textMid(22, y + 12, t, F13B, TEXT);
     g.textMid(70, y + 12, b.when, F13, SUB);
@@ -974,7 +1006,7 @@ static int profParam(int f) {  // index into PARAMS of profile field f
 }
 static int profSel = 0;  // 0..5: profile*3 + field
 static const Btn LP_MINUS = {346, 132, 58, 40}, LP_PLUS = {412, 132, 58, 40}, LP_CAP0 = {10, 194, 160, 34},
-                 LP_CAP1 = {176, 194, 160, 34}, LP_AP0 = {10, 282, 225, 30}, LP_AP1 = {245, 282, 225, 30};
+                 LP_CAP1 = {176, 194, 160, 34}, LP_AP0 = {10, 280, 225, 34}, LP_AP1 = {245, 280, 225, 34};
 static void launchPage(Gfx &g, const UiState &s) {
   header(g, "LAUNCH PROFILE");
   g.text(14, 52, "Lower throttle rise / start torque = less wheel spin at launch.", F11, SUB);
@@ -989,7 +1021,7 @@ static void launchPage(Gfx &g, const UiState &s) {
     g.textMid(20, y + 16, PROF_FIELDS[f], F13, TEXT);
     for (int p = 0; p < 2; p++) {
       bool sel = profSel == p * 3 + f;
-      if (sel) g.drawRoundRect(cx[p] - 64, y + 3, 70, 26, 5, BLUE);
+      if (sel) g.drawRoundRect(cx[p] - 64, y + 3, 70, 26, 5, YELLOW);
       char t[48];
       if (s.prof.have[p]) snprintf(t, sizeof t, T("%ld"), (long)s.prof.v[p][f]); else strcpy(t, "-");
       g.textMid(cx[p], y + 16, t, F13B, p ? YELLOW : TEXT, AL_R);
@@ -1038,17 +1070,17 @@ static void setupValue(const Settings &c, int i, char *t) {
   }
 }
 static Btn srow(int i) { return {10 + (i / 8) * 234, 37 + (i % 8) * 30, 226, 28}; }
-static const Btn SB[4] = {{10, 282, 110, 30}, {126, 282, 110, 30}, {242, 282, 110, 30}, {358, 282, 112, 30}};
+static const Btn SB[4] = {{10, 280, 110, 34}, {126, 280, 110, 34}, {242, 280, 110, 34}, {358, 280, 112, 34}};
 static void setupPage(Gfx &g, const UiState &s, const Settings &c) {
   header(g, "SETUP");
   netName = s.netOn ? s.netSsid : "";
   for (int i = 0; i < NSROW; i++) {
     Btn b = srow(i);
-    g.fillRoundRect(b.x, b.y, b.w, b.h, 6, i == 0 ? 0x13202A : CARD);
-    g.text(b.x + 10, b.y + 11, SROW[i], F10, MUTED);
+    g.fillRoundRect(b.x, b.y, b.w, b.h, 6, i == 0 ? SEL : CARD);
+    g.text(b.x + 10, b.y + 10, SROW[i], F10, MUTED);
     char t[96];
     if (i == 0) strcpy(t, c.lang ? "English" : "ไทย"); else setupValue(c, i - 1, t);
-    g.text(b.x + 10, b.y + 25, t, F13B, i == 15 && !s.netOn ? MUTED2 : TEXT);
+    g.text(b.x + 10, b.y + 26, t, F13B, i == 15 && !s.netOn ? MUTED2 : TEXT);
     if (i == 15) { g.text(b.x + b.w - 12, b.y + 19, ">", F15B, BLUE, AL_R); continue; }  // opens the Wi-Fi page
     g.fillRoundRect(b.x + b.w - 72, b.y + 2, 32, 24, 6, CHIP);
     g.textMid(b.x + b.w - 56, b.y + 14, "-", F18B, TEXT, AL_C);
@@ -1064,7 +1096,7 @@ static void setupPage(Gfx &g, const UiState &s, const Settings &c) {
          "TOUCH CAL"
 #endif
   ); button(g, SB[2], "INFO");
-  button(g, SB[3], s.cloudOk ? "CLOUD OK" : "CLOUD SETUP", s.cloudOk ? DARKGREEN : 0x0F2A3A, s.cloudOk ? GREEN : BLUE);
+  button(g, SB[3], s.cloudOk ? "CLOUD OK" : "CLOUD SETUP", s.cloudOk ? DARKGREEN : CHIP, s.cloudOk ? GREEN : BLUE);
 }
 static void adjust(Settings &c, int i, int d) {
   if (i == 0) { c.lang = !c.lang; return; }
@@ -1137,9 +1169,9 @@ static void adjustWheel(Settings &c, int i, int d) {
   case 4: clampAdd(c.ratioX100, 5, 50, 2000); break;
   }
 }
-static const Btn IB_CHECK = {10, 282, 225, 30}, IB_INSTALL = {245, 282, 225, 30};
+static const Btn IB_CHECK = {10, 280, 225, 34}, IB_INSTALL = {245, 280, 225, 34};
 static void infoLine(Gfx &g, int &y, const char *k, const char *v, uint32_t c = TEXT) {
-  g.text(14, y, k, F11, MUTED); g.text(130, y, v, F13B, c); y += 21;
+  g.text(14, y, k, F11, MUTED); g.text(130, y, v, g.textWidth(T(v), F13B) > 344 ? F11 : F13B, c); y += 21;
 }
 static void updateLine(Gfx &g, const UiState &s) {
   char t[256];
@@ -1180,7 +1212,7 @@ static void infoPage(Gfx &g, const UiState &s) {
 #elif defined(VOTOL_S340)
   infoLine(g, y, "Wiring", "UART: VOTOL TX>RXD · RX<TXD · GPS TX>IO2", MUTED2);
 #else
-  infoLine(g, y, "Wiring", "VOTOL TX>IO35 · RX<IO22 · GPS TX>IO21, RX<IO22", MUTED2);
+  infoLine(g, y, "Wiring", "VOTOL TX>IO35 RX<IO22 · GPS TX>IO21 RX<IO22", MUTED2);
 #endif
   g.boxed(0, 248, 480, 30, BG, [&] { updateLine(g, s); });
   bool stopped = !s.linked || s.live.rpm == 0;
@@ -1222,7 +1254,7 @@ static int kbMode = 0;            // 0 abc, 1 ABC, 2 symbols
 static bool kbShow = false, kbDirty = false;
 static char kbSsid[33] = "", kbPass[65] = "";
 static uint32_t joinAt = 0, wifiDrawAt = 0;
-static const Btn WB_SCAN = {10, 282, 225, 30}, WB_FORGET = {245, 282, 225, 30};
+static const Btn WB_SCAN = {10, 280, 225, 34}, WB_FORGET = {245, 280, 225, 34};
 static const int WROWS = 6;
 static Btn wifiRow(int i) { return {10, 92 + i * 31, 460, 28}; }
 static void sigBars(Gfx &g, int x, int y, int rssi, uint32_t c) {
@@ -1255,7 +1287,7 @@ static void wifiList(Gfx &g, const UiState &s) {
     const WifiNet &w = s.wifiNets[i];
     Btn b = wifiRow(i);
     bool cur = s.netConnected && !strcmp(w.ssid, s.netSsid);
-    g.fillRoundRect(b.x, b.y, b.w, b.h, 6, cur ? 0x13202A : CARD);
+    g.fillRoundRect(b.x, b.y, b.w, b.h, 6, cur ? SEL : CARD);
     g.textRaw(b.x + 12, b.y + 20, w.ssid, F13B, TEXT);
     if (cur) chip(g, 300, b.y + 5, 86, "connected", DARKGREEN, GREEN);
     else if (w.saved) chip(g, 300, b.y + 5, 86, "saved", CHIP, SUB);
@@ -1332,7 +1364,7 @@ static void kbField(Gfx &g) {
 static void kbPage(Gfx &g) {
   g.fillRect(0, 0, 480, 320, BG);
   g.fillRect(0, 0, 480, 32, BAR);
-  g.text(12, 21, "< WI-FI", F13B, BLUE);
+  g.text(12, 21, "< WI-FI", F13B, YELLOW);
   g.textRaw(470 - g.rawWidth(kbSsid, F13B), 21, kbSsid, F13B, TEXT);
   kbField(g);
   button(g, {392, 38, 78, 42}, kbShow ? "HIDE" : "SHOW");
@@ -1412,7 +1444,7 @@ static void dash(Gfx &g, const UiState &s, const Settings &c, bool full) {
 // ======================================================= CLOUD SETUP ======
 // Step-by-step status for linking the module to the cloud. Boards with Bluetooth (S3) follow the
 // phone pairing live; the CYD (no Bluetooth) shows the Wi-Fi + module page route instead.
-static const Btn PB[2] = {{10, 282, 268, 30}, {286, 282, 184, 30}};
+static const Btn PB[2] = {{10, 280, 268, 34}, {286, 280, 184, 34}};
 enum { ST_WAIT, ST_ACTIVE, ST_DONE, ST_FAIL };
 struct PairView {
   int n = 4;
@@ -1534,7 +1566,7 @@ static void pairBody(Gfx &g, const UiState &s) {
   for (int i = 0; i < v.n; i++) {
     int y = y0 + i * rowH, ix = 204, iy = y + rowH / 2 - 4;
     bool act = v.st[i] == ST_ACTIVE;
-    g.fillRoundRect(180, y + 2, 290, rowH - 6, 10, act ? 0x161F28 : v.st[i] == ST_FAIL ? 0x2A1212 : CARD);
+    g.fillRoundRect(180, y + 2, 290, rowH - 6, 10, act ? SEL : v.st[i] == ST_FAIL ? 0x2A1212 : CARD);
     if (i < v.n - 1) g.fillRect(ix - 1, iy + 14, 2, rowH - 28, v.st[i] == ST_DONE ? mix(BG, GREEN, 0.6f) : LINE);
     if (v.st[i] == ST_DONE) { g.fillCircle(ix, iy, 13, GREEN); icCheck(g, ix, iy + 1, 6, BG); }
     else if (v.st[i] == ST_FAIL) { g.fillCircle(ix, iy, 13, RED); icCross(g, ix, iy, 5, BG); }
@@ -1555,7 +1587,7 @@ static void pairBody(Gfx &g, const UiState &s) {
 }
 static void pairButtons(Gfx &g, const UiState &s) {
   PairView v = pairView(s);
-  if (!v.ble) button(g, PB[0], "CHOOSE WI-FI", 0x0F2A3A, BLUE);
+  if (!v.ble) button(g, PB[0], "CHOOSE WI-FI", CHIP, BLUE);
   else if (v.window) button(g, PB[0], "WAITING FOR PHONE...", CARD2, MUTED2);
   else button(g, PB[0], v.disc == 0 ? "START BLUETOOTH PAIRING" : "PAIR AGAIN", v.disc == 0 ? BLUE : CHIP, v.disc == 0 ? 0x001018 : TEXT);
   button(g, PB[1], v.disc == 3 ? "GO TO DASH" : "LATER", v.disc == 3 ? GREEN : CHIP, v.disc == 3 ? 0x001A0E : TEXT);
@@ -1614,6 +1646,9 @@ void update(Gfx &g, const UiState &s, const Settings &c) {
   i18n::lang = c.lang;
   if (page == PG_DASH && !menuOpen) dash(g, s, c, false);
   else if (page == PG_DRAG) dragPage(g, s, c, false);
+  else if (page == PG_CONFIRM && s.busy) {
+    if (savingKey != s.wStage * 8 + s.wTry) { savingKey = s.wStage * 8 + s.wTry; g.boxed(0, 40, 480, 240, BG, [&] { savingBody(g, s); }); }
+  }
   else if (page == PG_INFO) g.boxed(0, 248, 480, 30, BG, [&] { updateLine(g, s); });
   else if (page == PG_KEYB && kbDirty) {
     kbDirty = false;
@@ -1661,7 +1696,7 @@ bool touch(int x, int y, UiState &s, Settings &c, UiActions &a) {
   case PG_DRAG: {
     using ride::DragTimer;
     if (s.drag->state == DragTimer::RUN) {
-      if (hit({10, 282, 460, 30}, x, y)) { a.cancelDrag = true; return true; }
+      if (hit({10, 280, 460, 34}, x, y)) { a.cancelDrag = true; return true; }
       return false;
     }
     if (hit({60, 0, 86, 28}, x, y)) { c.dragTarget = (uint8_t)((c.dragTarget + 1) % 3); a.settingsChanged = true; return true; }
@@ -1691,8 +1726,8 @@ bool touch(int x, int y, UiState &s, Settings &c, UiActions &a) {
     if (hit(ADV_BTN, x, y)) { c.advanced = !c.advanced; showAdv = c.advanced; a.settingsChanged = true; return true; }
     if (hit(TB[0], x, y) && !s.busy) { a.readParams = true; s.msg[0] = 0; return true; }
     if (hit(TB[1], x, y)) { backupSel = -1; go(PG_BACKUPS); return true; }
-    if (hit(TB[2], x, y) && changedCount(s)) { s.msg[0] = 0; go(PG_CONFIRM); return true; }
-    for (int i = 0; i < GROUP_COUNT; i++)
+    if (hit(TB[2], x, y) && changedCount(s) && !s.busy) { s.msg[0] = 0; go(PG_CONFIRM); return true; }
+    for (int i = 0; i <= GROUP_COUNT; i++)
       if (hit(groupBtn(i), x, y) && s.params.complete()) { editGroup = i; editSel = 0; editTop = 0; go(PG_EDIT); return true; }
     if (hit(LAUNCH_BAR, x, y) && s.params.complete()) { profSel = 3; go(PG_LAUNCH); return true; }
     if (hit(CLOUD_BTN, x, y)) { c.cloudTune = !c.cloudTune; a.settingsChanged = true; return true; }
@@ -1738,17 +1773,18 @@ bool touch(int x, int y, UiState &s, Settings &c, UiActions &a) {
     }
     if (hit(EB_STEP, x, y)) { editStep = editStep == 1 ? 10 : editStep == 10 ? 100 : 1; return true; }
     if (hit(EB_RESET, x, y)) { setRaw(s.edit, d, getRaw(s.params.b, d)); return true; }
-    if (n > 7 && hit({190, 282, 70, 30}, x, y)) { if (editTop > 0) editTop--; if (editSel > editTop + 6) editSel = editTop + 6; return true; }
-    if (n > 7 && hit(EB_UP, x, y)) { if (editTop + 7 < n) editTop++; if (editSel < editTop) editSel = editTop; return true; }
-    if (x < 336 && y >= 40 && y < 40 + 7 * 34) {
-      int r = editTop + (y - 40) / 34;
+    if (n > EROWS && hit(EB_UP, x, y)) { editTop = editTop > EROWS ? editTop - EROWS : 0; editSel = editTop; return true; }
+    if (n > EROWS && hit(EB_DN, x, y)) { if (editTop + EROWS < n) { editTop = editTop + 2 * EROWS <= n ? editTop + EROWS : n - EROWS; editSel = editTop; } return true; }
+    if (x < 330 && y >= 40 && y < 40 + EROWS * EROWH) {
+      int r = editTop + (y - 40) / EROWH;
       if (r < n) { editSel = r; return true; }
     }
     return false;
   }
   case PG_CONFIRM:
+    if (s.busy) return false;  // saving: wait for the result
     if (hit(BACK, x, y) || hit(CB_CANCEL, x, y)) { go(PG_TUNE); return true; }
-    if (hit(CB_WRITE, x, y) && s.linked && s.live.rpm == 0 && !s.busy) { a.writeParams = true; return true; }
+    if (hit(CB_WRITE, x, y) && s.linked && s.live.rpm == 0 && changedCount(s)) { s.msg[0] = 0; a.writeParams = true; return true; }
     return false;
   case PG_BACKUPS:
     if (hit(BACK, x, y)) { go(PG_TUNE); return true; }

@@ -64,8 +64,15 @@ int main(int argc, char **argv) {
   cfg.dash = 0; live(38); s.live.amp = -21.5f; s.kw = s.live.amp * s.live.volt / 1000; s.live.status = votol::ST_BRAKE;
   shot("05_dash_A_regen");
   live(0); s.live.amp = 0; s.kw = 0; s.live.status = votol::ST_FAULT; s.live.faults = 0x00000082;
+  shot("06a_dash_A_fault");
   cfg.dash = 1; shot("06_dash_B_fault");
   cfg.dash = 2; live(105); s.live.amp = 172; s.kw = 172 * 77.1f / 1000; s.live.volt = 77.1f; s.live.gearBits = 3; shot("07_dash_C_sport");
+  cfg.dash = 0; live(117); s.live.amp = 186; s.kw = 14.1f; s.live.tMotor = 96; s.live.tCtrl = 74; s.soc = 22; shot("07b_dash_A_fast");
+  // incremental drawing must end in the same picture as a full redraw (compared by render_screens.py)
+  if (argc > 1 && !strcmp(argv[1], "inc")) {
+    shot("inc_a"); live(38); s.live.amp = -20; ui::update(g, s, cfg); live(105); ui::update(g, s, cfg); live(0); s.speedOk = false; s.linked = false; ui::update(g, s, cfg); live(71); ui::update(g, s, cfg);
+    shot("inc_b"); return 0;
+  }
   s.linked = false; s.speedOk = false; cfg.dash = 0; shot("08_dash_A_nolink");
   live(62); cfg.dash = 0; ui::menuOpen = true; shot("09_menu"); ui::menuOpen = false;
   // ---- drag
@@ -184,6 +191,9 @@ int main(int argc, char **argv) {
   ui::page = PG_TUNE; shot("19_tune_changed");
   ui::editGroup = 1; ui::page = PG_EDIT; shot("20_edit_sport");
   ui::page = PG_CONFIRM; shot("21_confirm");
+  s.busy = true; s.wStage = 2; s.wTry = 1; shot("21b_saving"); s.busy = false; s.wStage = 0;
+  strcpy(s.msg, "Read-back differs: not all values accepted"); s.msgKind = 2; shot("21c_refused"); s.msg[0] = 0;
+  { int e = ui::editGroup; ui::editGroup = 6; ui::page = PG_EDIT; shot("20b_edit_often"); ui::editGroup = 2; shot("20c_edit_speed"); ui::editGroup = e; ui::page = PG_CONFIRM; }
   strcpy(s.msg, "Written and verified OK"); s.msgKind = 1;
   ui::page = PG_TUNE; memcpy(s.params.b, s.edit, PARAM_BYTES); shot("22_tune_written"); s.msg[0] = 0;
   ui::page = PG_BACKUPS; shot("23_backups");
