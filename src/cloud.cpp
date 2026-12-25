@@ -20,6 +20,9 @@ static const int EV_N = 4;       // pending events (under mtx); a newer one of t
 static String evCode[EV_N], evBody[EV_N];
 static uint8_t evTries[EV_N];
 static CmdFn cmdFn = nullptr;
+static const int RES_N = 6;      // command results not yet accepted by the cloud (sent again until they are)
+static String resBody[RES_N];
+static uint8_t resTries[RES_N];
 static SemaphoreHandle_t mtx;
 
 static bool validHex(const char *t) {
@@ -112,7 +115,17 @@ static void runCommands(const String &reply) {
     r["msg"] = msg.substring(0, 160);
     String body;
     serializeJson(r, body);
-    post("cmd-result", body, nullptr);
+    int k = 0;
+    for (int i = 0; i < RES_N; i++) { if (!resBody[i].length()) { k = i; break; } if (resTries[i] > resTries[k]) k = i; }
+    resBody[k] = body; resTries[k] = 0;
+  }
+}
+static void sendResults() {
+  for (int i = 0; i < RES_N; i++) {
+    if (!resBody[i].length()) continue;
+    int c = post("cmd-result", resBody[i], nullptr);
+    if (c == 200 || c == 400 || c == 401 || ++resTries[i] >= 20) resBody[i] = "";
+    if (c <= 0) return;           // no connection: later
   }
 }
 
@@ -120,16 +133,22 @@ static void task(void *) {
   bool ntp = false;
   uint32_t last = 0;
   bool hadClock = false;
+  uint32_t onlineAt = 0;
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(50));
-    if (!net::online()) { if (tls) { http.end(); delete tls; tls = nullptr; } continue; }
+    if (!net::online()) { onlineAt = 0; if (tls) { http.end(); delete tls; tls = nullptr; } continue; }
     if (!ntp) { configTime(0, 0, "time.google.com", "time.cloudflare.com", "pool.ntp.org"); ntp = true; }
     if (!hadClock && clockOk()) { hadClock = true; if (tls) { http.end(); delete tls; tls = nullptr; } }  // reconnect with certificate checks
-    if (!configured() || !payloadFn) continue;
+    if (!configured() || !payloadFn) { onlineAt = 0; continue; }
+    // the module's code is only sent over a checked connection: wait for the internet clock first
+    // (20 s at most: some networks block the time servers)
+    if (!onlineAt) onlineAt = millis();
+    if (!clockOk() && millis() - onlineAt < 20000) continue;
     {  // a firmware download needs the memory of a second secure connection: pause uploads meanwhile
       uint8_t os = ota::status().state;
       if (os == ota::S_CHECKING || os == ota::S_DOWNLOADING) { if (tls) { http.end(); delete tls; tls = nullptr; } continue; }
     }
+    sendResults();
     {  // pending events (parameter snapshots, BMS changes): go out before the next telemetry
       String code, detail;
       int k = -1;
@@ -168,6 +187,7 @@ static void task(void *) {
     int code = post("ingest", body, &reply);
     httpCode = code;
     if (code == 200 || code == 201) { okAt = millis(); if (ackFn && ackFn()) last = millis() - 1000; runCommands(reply); }
+    else if (code == 400 || code == 413) { if (ackFn) ackFn(); vTaskDelay(pdMS_TO_TICKS(1000)); }  // refused: the same data again would be refused for ever
     else if (code == 401) vTaskDelay(pdMS_TO_TICKS(10000));  // token removed on the web: slow down
     else if (code == 409) vTaskDelay(pdMS_TO_TICKS(30000));  // this module belongs to another account: slow down
     else vTaskDelay(pdMS_TO_TICKS(2000));

@@ -1,6 +1,6 @@
 // Firmware updates.
-//  * Boot-loop protection: after an update the new firmware must run for 60 s.
-//    If it restarts 3 times before that, the previous firmware is booted again.
+//  * Boot-loop protection: when the new firmware CRASHES 3 times before it ran for 60 s, the previous one is
+//    booted again. Turning the key off early does not count (v2.0.0: that used to bring the old one back).
 //  * Internet update: the board joins a Wi-Fi network (home router or phone
 //    hotspot), reads version.json from GitHub (branch firmware-build, written
 //    by the build), downloads the matching *_APP_UPDATE.bin, checks its SHA-256
@@ -40,7 +40,10 @@ void bootCheck() {
   Preferences p;
   p.begin("votol-ota", false);
   st.rolledBack = p.getBool("rolled", false);
-  if (p.getBool("pend", false)) {
+  esp_ota_mark_app_valid_cancel_rollback();   // it starts: from here our own crash counter decides, not the boot loader
+  int why = (int)esp_reset_reason();
+  bool crashed = why == 4 || why == 5 || why == 6 || why == 7;   // panic, watchdogs
+  if (p.getBool("pend", false) && crashed) {
     uint8_t n = p.getUChar("boots", 0) + 1;
     p.putUChar("boots", n);
     if (n >= 3) {
@@ -129,7 +132,8 @@ static void doCheck() {
   c.stop();
   String ver = field(js, 0, "version");
   int b = js.indexOf(String("\"") + board + "\"");
-  if (!ver.length() || b < 0) { st.state = S_ERROR; say("Bad version.json"); return; }
+  if (!ver.length()) { st.state = S_ERROR; say("Bad version.json"); return; }
+  if (b < 0) { st.state = S_IDLE; st.available = false; say("This edition is updated with a file (USB or web page)"); return; }
   wantFile = field(js, b, "file");
   wantSha = field(js, b, "sha256");
   wantSize = field(js, b, "size").toInt();
@@ -144,7 +148,7 @@ static void doInstall() {
   say("Update with USB: votol.battlab.net");
   return;
 #endif
-  if (!st.available) doCheck();
+  doCheck();                       // always the newest file and its checksum
   if (!st.available) return;
   const char *why = guard ? guard() : nullptr;
   if (why) { st.state = S_ERROR; say(why); return; }
@@ -190,8 +194,13 @@ static void doInstall() {
   if (!Update.end(true)) { st.state = S_ERROR; say("Install failed"); return; }
   markPending();
   st.state = S_RESTARTING;
+  while (guard && guard()) {        // riding again meanwhile: never restart under way
+    say("Installed %s - starts when the bike stands still", st.latest);
+    delay(500);
+  }
   say("Installed %s - restarting", st.latest);
   delay(1500);
+  if (guard) while (guard()) delay(300);
   ESP.restart();
 }
 static void task(void *) {
@@ -233,6 +242,44 @@ void loop() {
 void check() { request = 1; }
 void install() { request = 2; }
 const Status &status() { return st; }
+// ---- file from the web page: is it an update for this board and edition? ----
+// Every firmware since v2.0.0 carries "VOTOLFW|<board key>|<version>|".
+extern const char FW_MARK[] __attribute__((used));
+const char FW_MARK[] = "VOTOLFW|" VOTOL_BOARD_KEY "|" VOTOL_FW "|";
+static uint32_t upPos = 0; static char upTail[48]; static size_t upTailN = 0; static bool upMark = false;
+void fileBegin() { upPos = 0; upTailN = 0; upMark = false; }
+const char *fileCheck(const uint8_t *d, size_t n) {
+  if (upPos == 0) {   // the start of an application file (an INSTALL file begins with the boot loader)
+    uint32_t magic = 0;
+    if (n >= 36) memcpy(&magic, d + 32, 4);
+    if (n < 36 || d[0] != 0xE9 || magic != 0xABCD5432) return "This is not an update file: choose the file ending in _APP_UPDATE.bin";
+  }
+  upPos += n;
+  if (upMark) return nullptr;
+  static const char M[] = "VOTOLFW|";
+  const size_t ML = 8;
+  char join[96];      // the mark may lie across two pieces
+  for (int pass = 0; pass < 2; pass++) {
+    const char *b; size_t len;
+    if (pass == 0) {
+      size_t k = n < 46 ? n : 46;
+      memcpy(join, upTail, upTailN); memcpy(join + upTailN, d, k);
+      b = join; len = upTailN + k;
+    } else { b = (const char *)d; len = n; }
+    for (size_t i = 0; i + ML + 20 <= len; i++) {
+      if (b[i] != 'V' || memcmp(b + i, M, ML)) continue;
+      const char *e = (const char *)memchr(b + i + ML, '|', len - i - ML);
+      size_t kl = strlen(VOTOL_BOARD_KEY);
+      if (!e || e - (b + i + ML) > 16 || b[i + ML] == '%' || !isalnum((unsigned char)b[i + ML])) continue;
+      upMark = true;
+      if ((size_t)(e - (b + i + ML)) != kl || memcmp(b + i + ML, VOTOL_BOARD_KEY, kl)) return "This file is for another board or edition";
+      return nullptr;
+    }
+  }
+  upTailN = n < 45 ? n : 45;
+  memcpy(upTail, d + n - upTailN, upTailN);
+  return nullptr;
+}
 const char *uploadBlocked() {
 #ifdef VOTOL_NO_OTA
   return "Update with USB: votol.battlab.net";

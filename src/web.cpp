@@ -17,6 +17,7 @@
 #include "logger.h"
 #include "web.h"
 #include "ota.h"
+#include "i18n.h"
 #include "net.h"
 
 namespace web {
@@ -169,7 +170,7 @@ void begin(ApiFn api, TimeFn time) {
       [] {
         const char *st = "<meta name=viewport content='width=device-width'><body style='background:#05070A;color:#E8EDF2;font-family:sans-serif;padding:20px'>";
         if (uploadErr.length()) {
-          srv.send(200, "text/html", String(st) + "<h2 style='color:#FF3B30'>Update refused</h2><p>" + uploadErr + "</p><a href='/' style='color:#4FC3FF'>Back</a>");
+          srv.send(200, "text/html; charset=utf-8", String(st) + "<h2 style='color:#FF3B30'>" + String(i18n::lang ? "Update refused" : "ไม่ได้อัปเดต") + "</h2><p>" + uploadErr + "</p><a href='/' style='color:#4FC3FF'>Back</a>");
           return;
         }
         bool ok = !Update.hasError();
@@ -180,10 +181,15 @@ void begin(ApiFn api, TimeFn time) {
         HTTPUpload &u = srv.upload();
         if (u.status == UPLOAD_FILE_START) {
           const char *why = ota::uploadBlocked();
-          uploadErr = why ? why : "";
+          uploadErr = why ? i18n::tr(why) : "";
+          ota::fileBegin();
           if (!why) Update.begin(UPDATE_SIZE_UNKNOWN);
         } else if (uploadErr.length()) return;
-        else if (u.status == UPLOAD_FILE_WRITE) Update.write(u.buf, u.currentSize);
+        else if (u.status == UPLOAD_FILE_WRITE) {
+          const char *why = ota::fileCheck(u.buf, u.currentSize);
+          if (why) { uploadErr = i18n::tr(why); Update.abort(); return; }
+          Update.write(u.buf, u.currentSize);
+        }
         else if (u.status == UPLOAD_FILE_END) Update.end(true);
         else if (u.status == UPLOAD_FILE_ABORTED) Update.abort();
       });

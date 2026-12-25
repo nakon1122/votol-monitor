@@ -29,4 +29,7 @@ void check();
 void install();
 const Status &status();
 const char *uploadBlocked();
+// checks a file uploaded on the web page piece by piece; returns why it is refused, else nullptr
+void fileBegin();
+const char *fileCheck(const uint8_t *d, size_t n);
 }  // namespace ota

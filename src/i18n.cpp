@@ -174,6 +174,10 @@ static const Pair TH[] = {
     {"Too big for this board: install once with USB (FLASH .bat)", "ไฟล์ใหญ่เกินพื้นที่เดิม: แฟลชผ่าน USB 1 ครั้ง (FLASH .bat)"},
     {"Download failed (%s)", "ดาวน์โหลดไม่สำเร็จ (%s)"}, {"Download interrupted", "ดาวน์โหลดขาดหาย"},
     {"Checksum mismatch - not installed", "ไฟล์ไม่ตรง (checksum) - ไม่ได้ติดตั้ง"}, {"Install failed", "ติดตั้งไม่สำเร็จ"},
+    {"Installed %s - starts when the bike stands still", "ติดตั้ง %s แล้ว จะเริ่มใช้เมื่อจอดรถนิ่ง"},
+    {"This edition is updated with a file (USB or web page)", "รุ่นนี้อัปเดตด้วยไฟล์ (USB หรือหน้าเว็บของบอร์ด)"},
+    {"This is not an update file: choose the file ending in _APP_UPDATE.bin", "ไฟล์นี้ใช้อัปเดตไม่ได้ ให้เลือกไฟล์ที่ลงท้ายด้วย _APP_UPDATE.bin"},
+    {"This file is for another board or edition", "ไฟล์นี้เป็นของบอร์ดหรือรุ่นอื่น ใช้กับบอร์ดนี้ไม่ได้"},
     {"Installed %s - restarting", "ติดตั้ง %s แล้ว - กำลังรีสตาร์ต"}, {"version.json not found", "ไม่พบ version.json"},
     {"Bad version.json", "version.json ไม่ถูกต้อง"},
     // parameter groups and names

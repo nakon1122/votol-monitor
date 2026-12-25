@@ -44,6 +44,21 @@ struct Gfx {
     textRaw(a == AL_L ? x : a == AL_C ? x - w / 2 : x - w, y, s, font, c);
   }
   int rawWidth(const char *s, int font);  // width of already-shaped text
+  // Like text(), but never wider than maxW: the end is cut and shown as ".." (long names, several faults).
+  void textFit(int x, int y, const char *s, int font, uint32_t c, int maxW, Align a = AL_L) {
+    if (textWidth(fontThai(font) ? T(s) : s, font) <= maxW) { text(x, y, s, font, c, a); return; }
+    char b[260];
+    int n = 0;
+    if (fontThai(font)) s = T(s);
+    while (s[n] && n < (int)sizeof b - 3) { b[n] = s[n]; n++; }
+    do {
+      while (n > 0 && ((uint8_t)b[n - 1] & 0xC0) == 0x80) n--;   // one whole letter
+      if (n > 0) n--;
+      b[n] = 0;
+      b[n] = '.'; b[n + 1] = '.'; b[n + 2] = 0;
+    } while (n > 0 && textWidth(b, font) > maxW);
+    text(x, y, b, font, c, a);
+  }
   // Vertically centred on y (uses cap height).
   void textMid(int x, int y, const char *s, int font, uint32_t c, Align a = AL_L) {
     text(x, y + capHeight(font) / 2, s, font, c, a);

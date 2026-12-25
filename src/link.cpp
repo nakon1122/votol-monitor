@@ -1,7 +1,9 @@
 // VOTOL UART link: same request sequence as the official PC tool.
-//  - LDGET (parameter read) is repeated every 500 ms, up to 9 times
+//  - LDGET (parameter read) is repeated every 500 ms until the controller answers
 //  - SHOW is then polled back-to-back (next request as soon as the answer
-//    arrives, 150 ms timeout) with the check values from the parameter read
+//    arrives, 150 ms timeout). It carries the controller's own voltage / current calibration
+//    and the controller measures with these values at once: v2.0.0 never sends SHOW before they
+//    are read (zeros made it see 0 V = "Undervoltage" for the first moments after key-on)
 //  - writes: P1..P7 100 ms apart, wait for "PN", read back and compare
 // Baud rate is auto-detected (9600 default, 115200, 256000).
 // Realtime: the UART hands bytes over 1 character after a frame ends (not
@@ -27,7 +29,8 @@ static WriteFn onWrite;
 static Framer fr;
 static ParamImage img;
 static bool haveParams = false;
-static volatile bool wantRead = true, wantWrite = false, wantClear = false, isBusy = false;
+static bool chkReady = false;      // calibration values for SHOW were read from this controller
+static volatile bool wantRead = false, wantWrite = false, wantClear = false, isBusy = false;
 static uint8_t writeImg[PARAM_BYTES];
 static uint32_t lastLive = 0, lastAny = 0, hzCount = 0, hzAt = 0;
 static float hzVal = 0;
@@ -120,6 +123,7 @@ String rawText() {
 static void sendFrame(const uint8_t *f) { rawAdd('T', f, FRAME_LEN); U.write(f, FRAME_LEN); U.flush(); }
 #else
 static void sendFrame(const uint8_t *f) { U.write(f, FRAME_LEN); U.flush(); }
+static inline void rawAdd(char, const uint8_t *, size_t) {}
 #endif
 
 // Read bytes for up to `ms`; returns the kind of the last frame handled when
@@ -129,34 +133,13 @@ static Kind pump(uint32_t ms, Kind stopAt) {
   while (millis() - t0 < ms) {
 #ifdef VOTOL_RAW_CAPTURE
     if (rawRestart) { rawRestart = false; rawN = 0; }
-    {
-      int av = U.available();
-      if (av > 0) {   // copy what came in, then hand the same bytes to the framer
-        uint8_t tmp[256];
-        int k = U.read(tmp, av > (int)sizeof tmp ? (int)sizeof tmp : av);
-        if (k > 0) rawAdd('R', tmp, k);
-        for (int b = 0; b < k; b++) {
-          if (!fr.push(tmp[b])) continue;
-          lastAny = millis();
-          Kind kd = kindOf(fr.buf);
-          if (kd == K_LIVE) {
-            Live d;
-            parseLive(fr.buf, d);
-            lastRpm = d.rpm;
-            lastLive = millis();
-            hzCount++;
-            LiveItem it{d, lastLive};
-            if (xQueueSend(liveQ, &it, 0) != pdTRUE) { LiveItem old; xQueueReceive(liveQ, &old, 0); xQueueSend(liveQ, &it, 0); }
-          } else if (kd == K_PARAM) img.storePage(fr.buf);
-          else if (kd == K_WRITE_ACK) ackPN = true;
-          if (kd == stopAt || (stopAt == K_PARAM && img.complete())) return kd;
-        }
-        continue;
-      }
-    }
 #endif
+    uint8_t seen[64]; int sn = 0;   // copy for the raw capture (RS485 edition)
     while (U.available()) {
-      if (!fr.push((uint8_t)U.read())) continue;
+      uint8_t b = (uint8_t)U.read();
+      seen[sn++] = b;
+      if (sn == (int)sizeof seen) { rawAdd('R', seen, sn); sn = 0; }
+      if (!fr.push(b)) continue;
       lastAny = millis();
       Kind k = kindOf(fr.buf);
       if (k == K_LIVE) {
@@ -176,24 +159,39 @@ static Kind pump(uint32_t ms, Kind stopAt) {
       } else if (k == K_WRITE_ACK) {
         ackPN = true;
       }
-      if (k == stopAt || (stopAt == K_PARAM && img.complete())) return k;
+      if (k == stopAt || (stopAt == K_PARAM && img.complete())) { if (sn) rawAdd('R', seen, sn); return k; }
     }
+    if (sn) rawAdd('R', seen, sn);
     vTaskDelay(1);
   }
   return K_NONE;
+}
+
+// the pages with the calibration values (P1, P5) are in: sent back exactly as the controller gave them
+static bool chkPages() { return (img.havePages & 0x11) == 0x11; }
+static uint8_t givenImg[PARAM_BYTES]; static bool given = false;   // last read handed to the screen
+static void giveParams() {
+  haveParams = true;
+  chkReady = chkPages();
+  if (given && !memcmp(givenImg, img.b, PARAM_BYTES)) return;      // read again after key-on, nothing changed
+  memcpy(givenImg, img.b, PARAM_BYTES); given = true;
+  if (onParams) onParams(img, true);
 }
 
 static volatile uint8_t wStage = W_IDLE, wTry = 0;
 static bool readParams() {
   uint8_t f[FRAME_LEN];
   buildRead(f);
+  ParamImage before = img;
   img.havePages = 0;
   for (int i = 0; i < 9 && !img.complete(); i++) {
     sendFrame(f);
     uint32_t t0 = millis();
     while (millis() - t0 < 500 && !img.complete()) pump(500 - (millis() - t0), K_PARAM);
   }
-  return img.complete();
+  if (img.complete()) return true;
+  if (before.complete()) img = before;      // no (full) answer: the values read earlier stay
+  return false;
 }
 
 // Write as the PC tool does it: live polling pauses, 7 pages 100 ms apart, and the
@@ -224,7 +222,8 @@ static void doWrite() {
     onWrite(false, acked ? "Written, but read-back failed" : "No answer from controller");
     return;
   }
-  haveParams = true;
+  haveParams = true; chkReady = chkPages();
+  memcpy(givenImg, img.b, PARAM_BYTES); given = true;
   bool same = paramDiff(img.b, writeImg, nullptr, 0) == 0;
   onParams(img, true);   // writing() is still true: the editor keeps the wanted values
   wStage = W_IDLE;
@@ -242,14 +241,15 @@ static void task(void *) {
     sw.begin(saved, millis());
   }
   openUart(sw.swapped);
-  uint32_t silentSince = millis(), seenGood = fr.good;
+  uint32_t silentSince = millis(), seenGood = fr.good, fillAt = 0;
+  int tries = 0;
   for (;;) {
     if (gpsCfgHz) { int hz = gpsCfgHz; gpsCfgHz = 0; sendGpsConfig(hz); }
     if (wantRead) {
       wantRead = false;
       isBusy = true;
       bool ok = readParams();
-      if (ok) haveParams = true;
+      if (ok) { haveParams = true; chkReady = chkPages(); memcpy(givenImg, img.b, PARAM_BYTES); given = true; }
       if (onParams) onParams(img, ok);
       isBusy = false;
     }
@@ -265,10 +265,27 @@ static void task(void *) {
       sendFrame(f);
       pump(100, K_NONE);
     }
-    // live poll
-    buildShow(f, haveParams ? img.chkA() : 0, haveParams ? img.chkB() : 0, haveParams ? img.chk3() : 0);
-    sendFrame(f);
-    pump(150, K_LIVE);
+    if (!chkReady) {                       // start, or the controller was off: read it first
+      buildRead(f);
+      sendFrame(f);
+      uint32_t t0 = millis();
+      while (millis() - t0 < 500 && !img.complete()) pump(500 - (millis() - t0), K_PARAM);
+      if (img.complete()) giveParams();
+      else if (chkPages()) chkReady = true;               // enough for live data; the rest follows below
+      if (!haveParams && ++tries == 9 && onParams) onParams(img, false);
+    } else {                               // live poll
+      buildShow(f, img.chkA(), img.chkB(), img.chk3());
+      sendFrame(f);
+      pump(150, K_LIVE);
+      if (!img.complete() && lastRpm == 0 && millis() - fillAt > 5000) {   // pages still missing: ask again while standing
+        fillAt = millis();
+        buildRead(f);
+        sendFrame(f);
+        uint32_t t0 = millis();
+        while (millis() - t0 < 500 && !img.complete()) pump(500 - (millis() - t0), K_PARAM);
+        if (img.complete()) giveParams();
+      }
+    }
     {  // wrong way round? try the pins the other way
       bool got = fr.good != seenGood;
       seenGood = fr.good;
@@ -289,12 +306,10 @@ static void task(void *) {
     }
     // VOTOL EM talks 9600 baud only (v1.8.2: no more baud hopping, which made
     // the screen redraw every few seconds while the controller was off).
-    // Nothing valid for 6 s: just ask for the parameters again.
+    // Nothing valid for 6 s (key off): start again with the parameter read, it may be another
+    // controller or have other values now.
     if (millis() - lastAny < 3000) silentSince = millis();
-    else if (millis() - silentSince > 6000) {
-      silentSince = millis();
-      if (!haveParams) wantRead = true;
-    }
+    else if (chkReady && millis() - silentSince > 6000) { chkReady = false; img.havePages = 0; }
   }
 }
 

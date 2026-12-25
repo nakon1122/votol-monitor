@@ -44,7 +44,8 @@ struct Ctl {
 } ctl;
 struct Uart { int available() { return !ctl.out.empty() && ctl.out.front().first <= T; } int read() { int b = ctl.out.front().second; ctl.out.pop_front(); return b; } } U;
 static void sendFrame(const uint8_t *f) { T += 25; ctl.rx(f); }
-static Framer fr; static ParamImage img; static bool haveParams; static uint8_t writeImg[PARAM_BYTES];
+static void rawAdd(char, const uint8_t *, size_t) {}
+static Framer fr; static ParamImage img; static bool haveParams, chkReady; static uint8_t writeImg[PARAM_BYTES];
 static uint32_t lastLive, lastAny, hzCount; static int16_t lastRpm; static volatile bool ackPN;
 static int resOk; static std::string res; static uint8_t readBack[PARAM_BYTES]; static int stages;
 static void onParams(const ParamImage &p, bool) { memcpy(readBack, p.b, sizeof readBack); }

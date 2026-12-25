@@ -40,7 +40,9 @@ static int wifiListed = -1;  // scan results copied to the Wi-Fi page
 // ------------------------------------------------------------------ time ----
 static bool timeKnown = false;
 static int64_t epochAtBootMs = 0;  // local time (tz applied) at millis() == 0
+static int clockTzMin = 0;
 static void setClock(uint64_t epochMs, int tzMin) {
+  clockTzMin = tzMin;
   epochAtBootMs = (int64_t)epochMs + (int64_t)tzMin * 60000 - (int64_t)millis();
   timeKnown = true;
 }
@@ -72,7 +74,9 @@ static void loadSettings() {
   p.end();
   if (cfg.dragTarget > 2) cfg.dragTarget = 1;  // field added in v1.8.0 (older settings: 402 m)
   if (cfg.cloudTune > 1) cfg.cloudTune = 0;     // field added in v1.8.4 (default OFF)
+  tzAtBoot = cfg.tzHours;
 }
+static int tzAtBoot = 7;
 static uint32_t cfgDirtyAt = 0;
 static void saveSettings() {
   Preferences p;
@@ -188,11 +192,18 @@ static uint32_t gpsLast = 0, gpsCount = 0, gpsHzAt = 0;
 static GpsSched gpsSched;
 static double gpsOffset = 1e18;  // millis-clock seconds minus GPS seconds (smallest seen)
 static uint32_t lastItow = 0;
+// the controller talks to us, over the serial link or over CAN
+static bool ctlAlive() {
+#ifdef VOTOL_WSCAN
+  if (canspy::alive()) return true;
+#endif
+  return vlink::alive();
+}
 static bool gpsUsable() { return S.gpsFix && millis() - gpsLast < 1500; }
 static bool useGps() { return cfg.speedSrc != 0 && gpsUsable(); }
 // Good enough to time a drag run from GPS.
 static bool gpsDragOk() { return gpsUsable() && S.gpsSats >= 6 && (!S.gpsUbx || S.gpsSAcc <= 1.0f); }
-static bool dragOnGps() { return cfg.speedSrc == 1 || (cfg.speedSrc == 2 && (gpsUsable() || !vlink::alive())); }
+static bool dragOnGps() { return cfg.speedSrc == 1 || (cfg.speedSrc == 2 && (gpsUsable() || !ctlAlive())); }
 // Hybrid launch: first two moving RPM samples, extrapolated back to 0 km/h.
 static double hyT0 = -1, hyT1 = -1, hyV1 = 0, hyStill = -1;
 // ---- best run per distance (Preferences "bst0..2"; v1.7.x kept one 402 m best in "best")
@@ -221,7 +232,11 @@ static void loadBest() {  // S.best = best run of the chosen distance
     p.putBool("bstm", true);
   }
   S.haveBest = false; S.bestWhen[0] = 0; S.best = ride::DragResult();
-  if (p.getBytes(k, &S.best, sizeof S.best) == sizeof S.best && S.best.finished()) {
+  // v2.0.0: records written before 1.9.8 have no "glitches" at the end (184 instead of 192 bytes); they were
+  // taken for damaged and the best time was gone after the update
+  size_t got = p.getBytes(k, &S.best, sizeof S.best);
+  if (got >= offsetof(ride::DragResult, glitches) && got < sizeof S.best) S.best.glitches = 0;
+  if (got >= offsetof(ride::DragResult, glitches) && S.best.finished()) {
     S.haveBest = true;
     p.getString(kw, S.bestWhen, sizeof S.bestWhen);
   } else S.best = ride::DragResult();
@@ -317,9 +332,9 @@ static void gpsSample(double t, float kmh, bool fix) {
   S.dragWaitGps = onGps && drag.state == ride::DragTimer::ARMED && !gpsDragOk();
   if (onGps && fix && (gpsDragOk() || drag.state == ride::DragTimer::RUN)) drag.feed(t, S.gpsKmh, S.live.amp, S.live.volt);
   // no controller: the GPS drives the dashboard and the trip
-  if (useGps() || !vlink::alive()) {
+  if (useGps() || !ctlAlive()) {
     S.src = useGps();
-    if (!vlink::alive() && S.gpsFix) {
+    if (!ctlAlive() && S.gpsFix) {
       S.kmh = S.gpsKmh;
       S.speedOk = true;
       S.trip.add(t, S.kmh, 0, 0);
@@ -348,6 +363,9 @@ static void gpsPoll() {
       // between samples, independent of serial / loop delays.
       double tg = p.iTOW / 1000.0, tm = millis() / 1000.0;
       if (p.iTOW < lastItow || tm - tg < gpsOffset - 5) gpsOffset = tm - tg;  // new week / first fix
+      // the board clock drifts (up to ~50 ppm): let the offset creep up, else it only ever shrinks and the
+      // GPS samples end up 0.1 s late after an hour
+      if (lastItow && p.iTOW > lastItow && p.iTOW - lastItow < 5000) gpsOffset += (p.iTOW - lastItow) * 1e-7;
       if (tm - tg < gpsOffset) gpsOffset = tm - tg;
       lastItow = p.iTOW;
       gpsSample(tg + gpsOffset, p.kmh, p.fixOk);
@@ -372,7 +390,8 @@ static void gpsPoll() {
     if (now - gpsLast > 3000) { S.gpsFix = false; S.dragWaitGps = drag.cfg.onGps && drag.state == ride::DragTimer::ARMED; }
     // nothing heard: try the other baud rates; slow or no u-blox output: re-send the setup
     bool sendCfg;
-    if (gpsSched.tick(now, gpsLast, S.gpsUbx, S.gpsHz, cfg.gpsRate ? 15 : 7, vlink::gpsSetupBlocked(), sendCfg))
+    if (gpsSched.tick(now, gpsLast, S.gpsUbx, S.gpsHz, cfg.gpsRate ? 15 : 7, vlink::gpsSetupBlocked(),
+                      (ctlAlive() && S.live.rpm != 0) || S.kmh > 3 || drag.state == ride::DragTimer::READY || drag.state == ride::DragTimer::RUN, sendCfg))
       Serial1.updateBaudRate(GpsSched::BAUDS[gpsSched.baudIx]);
     if (sendCfg) vlink::requestGpsConfig(cfg.gpsRate ? 25 : 10);
   }
@@ -397,8 +416,14 @@ static void pushFaultRow(bool set, uint32_t code, const logger::Row &r) {
   if (S.faultN < 10) S.faultN++;
 }
 
-static void onLive(const votol::Live &d, uint32_t ms) {
+static const uint32_t PRE_MS_STEP = 480;  // rows before a fault: about every 0.5 s
+static uint32_t preMs[50];
+static volatile uint32_t liveSeq = 0;     // counts live values from either link
+static void onLive(const votol::Live &in, uint32_t ms) {
+  votol::Live d = in;
+  if (d.faults & 1) { d.faults &= ~1u; d.gearBits |= 0x10; }   // "Brake" is the brake lever, not a fault
   LOCK();
+  liveSeq = liveSeq + 1;
   S.live = d;
   double t = ms / 1000.0;
   float rpmKmh = ride::rpmToKmh(abs(d.rpm), cfg.circMm(), cfg.ratioX100 / 100.0f);
@@ -442,10 +467,13 @@ static void onLive(const votol::Live &d, uint32_t ms) {
   if (d.faults != lastFaults) {
     if (d.faults & ~lastFaults) {
       char pt[32];
+      uint32_t lastPre = 0;
       for (int i = 0; i < preN; i++) {
-        const logger::Row &r = pre[(preHead + 50 - preN + i) % 50];
-        snprintf(pt, sizeof pt, "%s", ts);
-        logger::fault(pt, "PRE", r);
+        int k = (preHead + 50 - preN + i) % 50;
+        if (ms - preMs[k] > 8000 || (lastPre && preMs[k] - lastPre < PRE_MS_STEP)) continue;
+        lastPre = preMs[k];
+        stamp(pt, sizeof pt, preMs[k]);       // its own time (all rows used to carry the time of the fault)
+        logger::fault(pt, "PRE", pre[k]);
       }
       logger::fault(ts, "SET", row);
       pushFaultRow(true, d.faults, row);
@@ -455,7 +483,7 @@ static void onLive(const votol::Live &d, uint32_t ms) {
     }
     lastFaults = d.faults;
   }
-  pre[preHead] = row;
+  pre[preHead] = row; preMs[preHead] = ms;
   preHead = (preHead + 1) % 50;
   if (preN < 50) preN++;
   UNLOCK();
@@ -489,6 +517,11 @@ static void onParams(const votol::ParamImage &p, bool ok) {
   pushParamsLocked(false);
   UNLOCK();
 }
+#ifdef VOTOL_WSCAN
+static void onSerialParams(const votol::ParamImage &p, bool ok) {   // nothing on the serial pins is normal on this board
+  if (ok || !canspy::rateKbps()) onParams(p, ok);
+}
+#endif
 static void onWrite(bool ok, const char *msg) {
   LOCK();
   S.busy = false;
@@ -748,7 +781,12 @@ static const int FR_N = 300;
 #else
 static const int FR_N = 600;    // 30 s of a run (uploads go out every 0.5 s; this only covers drop-outs)
 #endif
-static const int FR_PER_POST = 150;  // keeps one upload under the 12 kB the cloud accepts
+static const int FR_PER_POST = 150;
+// The cloud stores at most 8192 bytes per upload, counted with a space after every ',' and ':'. An upload over
+// that is refused, and the same samples used to be sent again for ever: after 30 s without internet while
+// riding the bike stayed "offline" (v2.0.0).
+static const size_t POST_MAX = 7600;
+static size_t storedSize(const char *p) { size_t n = 0; for (; *p; p++) n += (*p == ',' || *p == ':') ? 2 : 1; return n; }
 static float frBuf[FR_N][9];
 static uint32_t frT[FR_N];  // uptime kept as integer (a float loses ms after 4.6 h)
 static int frHead = 0, frCount = 0;
@@ -988,25 +1026,29 @@ static void cloudPayload(String &o, int &rpm, bool &moving) {
   }
   o += "]}";
   o += ",\"wifi_drops\":" + String(net::dropCount());
-  o += ",\"frames\":[";
-  int frSend = frCount < FR_PER_POST ? frCount : FR_PER_POST;  // oldest first
-  frSentTo = frSeq - frCount + frSend;
-  if (frCount > frSend) moving = true;
-  for (int i = 0; i < frSend; i++) {
-    int k = (frHead - frCount + i + FR_N) % FR_N;
-    const float *f = frBuf[k];
-    char fr[110];
-    snprintf(fr, sizeof fr, "%s[%lu,%d,%.1f,%.1f,%.1f,%.1f,%d,%d,%d]", i ? "," : "", (unsigned long)frT[k], (int)f[1], f[2], f[3], f[4], f[5],
-             (int)f[6], (int)f[7], (int)f[8]);
-    o += fr;
-  }
-  o += "]";
   if (cloudScanAt && millis() - cloudScanAt < 120000) {
     bool busy = net::scanBusy();
     o += String(",\"wifi_scan_busy\":") + (busy ? "true" : "false");
     if (!busy) o += ",\"wifi_scan\":" + net::scanJson();
   }
   bmsPayload(o, millis());
+  o += ",\"frames\":[";
+  size_t used = storedSize(o.c_str()) + 40;   // + hardware id
+  int frMax = frCount < FR_PER_POST ? frCount : FR_PER_POST, frSend = 0;  // oldest first
+  for (; frSend < frMax; frSend++) {
+    int k = (frHead - frCount + frSend + FR_N) % FR_N;
+    const float *f = frBuf[k];
+    char fr[110];
+    snprintf(fr, sizeof fr, "%s[%lu,%d,%.1f,%.1f,%.1f,%.1f,%d,%d,%d]", frSend ? "," : "", (unsigned long)frT[k], (int)f[1], f[2], f[3], f[4], f[5],
+             (int)f[6], (int)f[7], (int)f[8]);
+    size_t n = storedSize(fr);
+    if (used + n > POST_MAX) break;
+    used += n;
+    o += fr;
+  }
+  o += "]";
+  frSentTo = frSeq - frCount + frSend;
+  if (frCount > frSend) moving = true;
   o += "}";
   UNLOCK();
 }
@@ -1265,7 +1307,7 @@ static String api(const String &path, const std::function<String(const char *)> 
 // ------------------------------------------------------------------ setup ----
 // Updating is refused while riding or timing a run.
 static const char *updateGuard() {
-  if (vlink::alive() && S.live.rpm != 0) return "Motor turning: stop the bike (0 RPM) to update";
+  if (ctlAlive() && S.live.rpm != 0) return "Motor turning: stop the bike (0 RPM) to update";
   if (drag.state == ride::DragTimer::RUN) return "Drag run in progress";
   return nullptr;
 }
@@ -1392,7 +1434,10 @@ void setup() {
   displayCalibrate(false);
   displayFlush(true);
   bootLog("boot screen shown");
-  if (S.bootNote[0] || S.bootWhy[0] || S.bootWhere[0]) delay(12000);  // time to read / photograph it
+#ifndef VOTOL_HEADLESS   // no screen, nothing to read
+  if (S.bootWhy[0] || S.bootWhere[0]) delay(12000);  // time to read / photograph it
+  else if (S.bootNote[0]) delay(3000);
+#endif
   S.sd = logger::begin();
   {
     int why = (int)esp_reset_reason();
@@ -1415,10 +1460,10 @@ void setup() {
   Serial1.begin(GpsSched::BAUDS[0], SERIAL_8N1, GPS_RX_PIN, GPS_TX_PIN);
   web::begin(api, setClock);
 #ifdef VOTOL_WSCAN
-  canspy::begin(onLive);
+  canspy::begin(onLive, onParams);
   web::addStream("/can.csv", "text/csv", "votol_can.csv", canspy::csv);
 #endif
-  web::setLive([] { LOCK(); String o = liveJsonLocked(); UNLOCK(); return o; }, [] { return vlink::goodFrames(); });
+  web::setLive([] { LOCK(); String o = liveJsonLocked(); UNLOCK(); return o; }, [] { return (uint32_t)liveSeq; });
   bootLog("web");
 #ifdef VOTOL_HEADLESS
   cfg.wifi = 1;
@@ -1436,7 +1481,11 @@ void setup() {
   blesetup::begin(!cloud::configured(), onBleSetup);  // Bluetooth on all the time (setting) / 3-minute window for a new module
   bootLog("ble setup");
   S.busy = true;
+#ifdef VOTOL_WSCAN
+  vlink::begin(onLive, onSerialParams, onWrite);
+#else
   vlink::begin(onLive, onParams, onWrite);
+#endif
   bootLog("votol link");
   vlink::requestGpsConfig(cfg.gpsRate ? 25 : 10);
   gpsSched.cfgAt = millis();
@@ -1452,7 +1501,13 @@ static uint32_t lastUpd = 0, lastFlush = 0, lastSnap = 0, lastTouch = 0, lastDra
 static bool touchDown = false;
 
 static void doActions(UiActions &a) {
-  if (a.readParams) { S.busy = true; S.msg[0] = 0; vlink::requestRead(); }
+  if (a.readParams) {
+    S.busy = true; S.msg[0] = 0;
+#ifdef VOTOL_WSCAN
+    if (canspy::rateKbps()) canspy::requestRead(); else
+#endif
+    vlink::requestRead();
+  }
 #ifdef VOTOL_WRITE_LOCK
   if (a.writeParams) { snprintf(S.msg, sizeof S.msg, VOTOL_WRITE_LOCK_MSG); S.msgKind = 2; }
 #else
@@ -1470,6 +1525,14 @@ static void doActions(UiActions &a) {
 #ifdef VOTOL_HEADLESS
     cfg.wifi = 1;
 #endif
+    {  // another time zone: shift the running clock (it used to need a restart)
+      static int tzSet = 99;
+      if (tzSet == 99) tzSet = tzAtBoot;
+      if (cfg.tzHours != tzSet) {
+        tzSet = cfg.tzHours;
+        if (timeKnown) { epochAtBootMs += (int64_t)(cfg.tzHours * 60 - clockTzMin) * 60000; clockTzMin = cfg.tzHours * 60; }
+      }
+    }
     cfgDirtyAt = millis(); displayBacklight(cfg.backlight); web::enable(cfg.wifi);
     applyTarget();
   }
@@ -1516,7 +1579,7 @@ void loop() {
                   (int)net::online(), (int)S.bms.link, bmslink::stackFree());
   }
   cloud::serialLoop();
-  if (restartAt && (int32_t)(now - restartAt) > 0) ESP.restart();
+  if (restartAt && (int32_t)(now - restartAt) > 0 && !updateGuard()) { logger::flush(); ESP.restart(); }
   ota::loop();
   {
     const ota::Status &o = ota::status();
@@ -1575,11 +1638,7 @@ void loop() {
   }
   gpsPoll();
   // link status
-#ifdef VOTOL_WSCAN
-  S.linked = vlink::alive() || canspy::alive();
-#else
-  S.linked = vlink::alive();
-#endif
+  S.linked = ctlAlive();
   keyWatch(now);
   S.uartSwap = vlink::swapped();
   if (!S.linked && !gpsUsable()) S.speedOk = false;
@@ -1624,8 +1683,8 @@ void loop() {
     r.peakA = drag.r.peakA;
     r.rid = dragRunId;
     LOCK();
+    logger::dragRow(r);              // the result first, then the graph
     logger::traceSave(dragRunId);
-    logger::dragRow(r);
     S.runN = logger::loadDrag(S.runs, 10);
     UNLOCK();
     if (done && !drag.r.spinCorrected && drag.r.n == S.best.n && (!S.haveBest || drag.r.last().t < S.best.last().t)) {
@@ -1670,10 +1729,10 @@ void loop() {
     displayFlush(true);
     if (firstDraw) { stage("running"); firstDraw = false; Serial.println("[boot] first screen shown"); }
     lastUpd = now;
-  } else if (now - lastUpd >= 100 || (now - lastUpd >= 40 && vlink::goodFrames() != lastDrawFrames)) {
+  } else if (now - lastUpd >= 100 || (now - lastUpd >= 40 && liveSeq != lastDrawFrames)) {
     // redraw as soon as a new controller frame arrived (up to 25 Hz), else 10 Hz
     lastUpd = now;
-    lastDrawFrames = vlink::goodFrames();
+    lastDrawFrames = liveSeq;
     LOCK();
     ui::update(displayGfx(), S, cfg);
     UNLOCK();
@@ -1686,7 +1745,17 @@ void loop() {
     S.fsFreeKB = logger::freeKB();
     S.fsTotalKB = logger::totalKB();
   }
-  if (tripOpen && now - lastSnap >= 30000) { lastSnap = now; LOCK(); saveTrip(); UNLOCK(); }
+  {  // the board often loses power together with the key: keep the trip and odometer up to date
+    // (every 10 s while moving and as soon as the bike stands; every 30 s it used to lose the last kilometre)
+    static double savedM = 0; static uint16_t savedId = 0; static uint32_t stillAt = 0;
+    bool moving = S.speedOk && S.kmh >= 1;
+    if (moving) stillAt = now;
+    bool more = tripOpen && (savedId != tripId || S.trip.distM > savedM + 1);
+    if (more && (moving ? now - lastSnap >= 10000 : now - stillAt >= 700 && now - lastSnap >= 1000)) {
+      lastSnap = now; savedM = S.trip.distM; savedId = tripId;
+      LOCK(); saveTrip(); UNLOCK();
+    } else if (tripOpen && now - lastSnap >= 60000) { lastSnap = now; LOCK(); saveTrip(); UNLOCK(); }
+  }
   if (cfgDirtyAt && now - cfgDirtyAt > 2000) { cfgDirtyAt = 0; saveSettings(); }
   delay(5);
 }

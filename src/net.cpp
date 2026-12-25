@@ -228,6 +228,7 @@ bool remove(const char *s) {
   for (int k = found; k < n - 1; k++) nets[k] = nets[k + 1];
   n--;
   persist();
+  if (tryIdx >= 0) { WiFi.disconnect(false, false); tryIdx = -1; lastTry = millis(); }   // do not join it any more
   if (!strcmp(curSsid, s)) { WiFi.disconnect(false, false); wasOnline = false; curSsid[0] = 0; }
   applyMode();
   return true;

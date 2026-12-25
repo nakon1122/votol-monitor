@@ -119,7 +119,7 @@ static GpsResult runGps(bool setupReaches, bool blocked, uint32_t simMs, uint32_
       hz = count * 1000.0f / (t - hzAt);
       count = 0; hzAt = t;
       bool cfg;
-      sch.tick(t, last, S_ubx, hz, 7, blocked, cfg);
+      sch.tick(t, last, S_ubx, hz, 7, blocked, false, cfg);
       if (cfg && setupReaches) { pendingCfg = true; cfgDoneAt = t + 200; }
     }
   }
@@ -163,6 +163,17 @@ int main() {
   GpsResult o = runGps(false, false, 120000, 30000);
   printf("(old firmware, swapped: %.2f updates/s, gaps %.1f s in 90 s)\n", o.hz, o.lostMs / 1000.0);
 
+  // v2.0.0: the setup silences the controller for 0.6 s: only a few times, never while riding or timing
+  {
+    auto count = [](bool gps, bool busy, uint32_t from, uint32_t to) {
+      GpsSched g; int n = 0; bool cfg;
+      for (uint32_t t = 2000; t < 3600000; t += 2000) { g.tick(t, gps && t > 600000 ? t - 100 : 0, false, 1, 7, false, busy, cfg); if (cfg && t >= from && t < to) n++; }
+      return n;
+    };
+    int none = count(false, false, 0, 3600000), ride = count(false, true, 0, 3600000), late = count(true, false, 600000, 3600000);
+    printf("GPS setup sent in one hour: no GPS %d times, while riding %d, NMEA-only GPS plugged in later %d more\n", none, ride, late);
+    CHECK(none == 4 && ride == 0 && late == 4, "setup repeated");
+  }
   printf(fails ? "\n%d FAILED\n" : "\nALL PASSED\n", fails);
   return fails ? 1 : 0;
 }

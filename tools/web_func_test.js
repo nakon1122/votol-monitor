@@ -13,7 +13,7 @@ let faults = [{ t: '2026-12-01 10:01:09', e: 'CLEAR', trip: 1, name: 'None', kmh
 const F = (i, g, n, u, d, v) => ({ i, g, n, u, d, v, o: v, r: Math.round(v * 10 ** d), ro: Math.round(v * 10 ** d), st: 1, mn: 0, mx: 9999 });
 let params = { have: true, busy: false, when: '10:00', sum: 0xABC, msg: '', kind: 0, linked: true, lastBackup: 1,
   fields: [F(0, 'Battery', 'Overvoltage', 'V', 1, 88), F(1, 'Battery', 'Undervoltage', 'V', 1, 60), F(37, 'Throttle', 'Start voltage', 'V', 2, 1.1), F(6, 'Sport', 'Sport current limit', 'A', 0, 200)] };
-const reqs = [];
+const reqs = []; let cloudCfg = false;
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true });
@@ -35,8 +35,10 @@ const reqs = [];
     if (u.pathname === '/api/params/set') { const f = params.fields.find(x => x.i == q.i); f.r = +q.raw; f.v = f.g == 'Throttle' ? Math.floor(f.r * 550 / 255 + 2.2) / 100 : f.r / 10 ** f.d; return json(params) }
     if (u.pathname === '/api/params/setmany') { q.s.split(',').forEach(it => { const [i, r] = it.split(':'); const f = params.fields.find(x => x.i == i); f.r = +r; f.v = f.r / 10 ** f.d }); return json(params) }
     if (u.pathname === '/api/profile') return json({ p: [{ have: false, v: [] }, { have: false, v: [] }], names: [], now: [], have: false });
-    if (u.pathname === '/api/settings') return json({ advanced: 0 });
+    if (u.pathname === '/api/settings') return json({ advanced: 0, circMm: 1928, kmhAt1000: 115.7, dash: 0, speedSrc: 2, logRate: 0, dragTarget: 1, wifi: 1, rollout: 0, gpsRate: 0, maxG10: 16, cloudTune: 0 });
     if (u.pathname === '/api/files') return json([]);
+    if (u.pathname === '/api/cloud/token') { cloudCfg = true; return json({ cloud: { configured: true, online: false, http: 0 }, ble: 'unsupported', bleLeft: 0, bleOn: false }) }
+    if (u.pathname === '/api/cloud') return json({ cloud: { configured: cloudCfg, online: false, http: 0 }, ble: 'unsupported', bleLeft: 0, bleOn: false });
     if (u.pathname === '/api/runs') return json([
       {when:'09 Dec 02:16', n:4, done:true, why:'', rid:'696985', t:[2.2,5.4,8.1,12.6,0], v:[58,120,147,168,0], peakA:420},
       {when:'09 Dec 02:17', n:4, done:false, why:'brownout', rid:'650000', t:[2.1,0,0,0,0], v:[60,0,0,0,0], peakA:410},
@@ -93,6 +95,16 @@ const reqs = [];
   ok(reqs.filter(x => x.startsWith('/api/params/setmany')).length === 1, 'a wrong file is refused (nothing sent)');
   await p.click('nav button[data-t="dash"]'); await p.waitForTimeout(300);
   ok((await p.locator('#gArc').getAttribute('style') || '').includes('stroke-dasharray: 0'), 'gauge at 0 km/h');
+  // ---- board without Bluetooth (CYD): the module code is pasted on the page, or comes with the link of the cloud page (v2.0.0)
+  { const code = 'ab12'.repeat(16);
+    await p.click('nav button[data-t="setup"]'); await p.waitForTimeout(400);
+    ok(await p.locator('#cTok').isVisible() && !(await p.locator('#bRow').isVisible()), 'code box shown on a board without Bluetooth');
+    await p.fill('#cCode', 'CLOUD_TOKEN 1234'); await p.click('#cTok button'); await p.waitForTimeout(200);
+    ok((await p.locator('#cTokMsg').innerText()).includes('รหัสไม่ถูกต้อง') && !reqs.some(x => x.startsWith('/api/cloud/token')), 'a wrong code is not sent');
+    await p.fill('#cCode', 'CLOUD_TOKEN ' + code + ' '); await p.click('#cTok button'); await p.waitForTimeout(300);
+    ok(reqs.some(x => x === '/api/cloud/token {"t":"' + code + '"}') && (await p.locator('#cTokMsg').innerText()).includes('บันทึกรหัสแล้ว'), 'code saved');
+    reqs.length = 0; cloudCfg = false; await p.goto('about:blank'); await p.goto('http://votol.local/#token=' + code); await p.waitForTimeout(1200);
+    ok(reqs.some(x => x === '/api/cloud/token {"t":"' + code + '"}') && !p.url().includes(code), 'link from the cloud page saves the code and removes it from the address'); }
   await b.close();
   console.log(fails ? fails + ' FAILED' : 'web_func_test: all passed');
   process.exit(fails ? 1 : 0);

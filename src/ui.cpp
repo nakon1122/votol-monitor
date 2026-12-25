@@ -269,7 +269,8 @@ static void dashA(Gfx &g, const UiState &s, const Settings &c, bool full) {
     if (s.linked && s.live.faults) {
       char ft[256]; faultTextT(s.live.faults, ft, sizeof ft);
       g.fillRoundRect(104, 172, 272, 30, 8, 0xB3261E);
-      g.textMid(AX, 187, ft, g.textWidth(ft, F13B) > 260 ? F10 : F13B, 0xFFFFFF, AL_C);
+      int fo = g.textWidth(ft, F13B) > 260 ? F10 : F13B;
+      g.textFit(AX, 187 + g.capHeight(fo) / 2, ft, fo, 0xFFFFFF, 262, AL_C);
     } else g.text(AX, 191, "km/h", F15B, SUB, AL_C);
   });
   const bool ok = s.linked, back = ok && s.live.amp < -1;
@@ -357,8 +358,9 @@ static void dashB(Gfx &g, const UiState &s, const Settings &c, bool full) {
       if (i == 1) { strcpy(val, v.amp); u = "A"; col = s.live.amp < 0 ? GREEN : YELLOW; }
       if (i == 2) { strcpy(val, v.kw); u = "kW"; col = BLUE; }
       if (i == 3) { snprintf(val, sizeof val, T("%s/%s"), v.tc, v.tm); u = "°C"; }
-      g.text(x + 10, 264, val, F24B, col);
-      g.text(x + 13 + g.textWidth(val, F24B), 264, u, F13, MUTED2);
+      int vf = g.textWidth(val, F24B) + g.textWidth(u, F13) > 97 ? F18B : F24B;
+      g.text(x + 10, 264, val, vf, col);
+      g.text(x + 13 + g.textWidth(val, vf), 264, u, F13, MUTED2);
       if (i == 0) {
         g.text(x + 102, 234, v.soc, F11B, GREEN, AL_R);
         g.fillRoundRect(x + 10, 276, 92, 5, 2, TRACK);
@@ -371,7 +373,7 @@ static void dashB(Gfx &g, const UiState &s, const Settings &c, bool full) {
     char t[192]; snprintf(t, sizeof t, T("TRIP %.1f km · ODO %.0f km"), s.trip.distM / 1000, s.odoKm);
     g.text(8, 312, t, F10, MUTED);
     char f[256]; faultLine(s, f, sizeof f);
-    g.text(472, 312, f, F10, s.live.faults && s.linked ? RED : MUTED, AL_R);
+    g.textFit(472, 312, f, F10, s.live.faults && s.linked ? RED : MUTED, 464 - g.textWidth(t, F10) - 12, AL_R);
   });
 }
 
@@ -455,7 +457,7 @@ static void dashC(Gfx &g, const UiState &s, const Settings &c, bool full) {
     g.boxed(x - 4, 272, i == 4 ? 94 : 90, 44, BAR, [&] {
       g.text(x, 286, lab[i], F10, MUTED);
       bool bad = i == 4 && s.linked && s.live.faults;
-      g.text(x, 306, val[i], bad ? F11B : F15B, i == 4 ? (bad ? RED : GREEN) : TEXT);
+      g.textFit(x, 306, val[i], bad ? F11B : F15B, i == 4 ? (bad ? RED : GREEN) : TEXT, i == 4 ? 86 : 84);
     });
   }
 }
@@ -773,7 +775,7 @@ static void graphPage(Gfx &g, const UiState &s) {
     g.drawLine(X, y, X + W, y, 0x1C2630);
     char b[36];
     snprintf(b, sizeof b, T("%.0f"), mk * i / 4); g.text(X - 4, y + 4, b, F10, GREEN, AL_R);
-    snprintf(b, sizeof b, T("%.0f"), mi + (ma - mi) * i / 4); g.text(X + W + 4, y + 4, b, F10, YELLOW);
+    snprintf(b, sizeof b, T("%.0f"), mi + (ma - mi) * i / 4); g.text(476, y + 4, b, F10, YELLOW, AL_R);
   }
   for (int i = 1; i < s.gN; i++) {
     int x0 = X + W * (i - 1) / (s.gN > 1 ? s.gN - 1 : 1), x1 = X + W * i / (s.gN > 1 ? s.gN - 1 : 1);
@@ -803,14 +805,14 @@ static void faultsPage(Gfx &g, const UiState &s) {
     char t[256], n[240];
     faultTextT(f.code, n, sizeof n);
     snprintf(t, sizeof t, T("%s %s"), f.set ? "●" : "○", f.set ? n : T("cleared"));
-    g.text(cols[1], y, t, F11B, f.set ? RED : GREEN);
+    g.textFit(cols[1], y, t, F11B, f.set ? RED : GREEN, cols[2] - cols[1] - 6);
     snprintf(t, sizeof t, T("%.0f"), f.kmh); g.text(cols[2], y, t, F11, TEXT);
     snprintf(t, sizeof t, T("%.0f"), f.amp); g.text(cols[3], y, t, F11, TEXT);
     snprintf(t, sizeof t, T("%.1f"), f.volt); g.text(cols[4], y, t, F11, TEXT);
   }
   char now[256]; faultLine(s, now, sizeof now);
   g.text(14, 300, "Now:", F11, MUTED);
-  g.text(50, 300, now, F11B, s.live.faults ? RED : GREEN);
+  g.textFit(54, 300, now, F11B, s.live.faults ? RED : GREEN, 262);
   button(g, FB, "CLEAR FAULTS", s.live.faults ? DARKRED : CHIP, s.live.faults ? RED : MUTED2);
 }
 
@@ -1080,7 +1082,7 @@ static void setupPage(Gfx &g, const UiState &s, const Settings &c) {
     g.text(b.x + 10, b.y + 10, SROW[i], F10, MUTED);
     char t[96];
     if (i == 0) strcpy(t, c.lang ? "English" : "ไทย"); else setupValue(c, i - 1, t);
-    g.text(b.x + 10, b.y + 26, t, F13B, i == 15 && !s.netOn ? MUTED2 : TEXT);
+    g.textFit(b.x + 10, b.y + 26, t, F13B, i == 15 && !s.netOn ? MUTED2 : TEXT, i == 15 ? b.w - 34 : b.w - 84);
     if (i == 15) { g.text(b.x + b.w - 12, b.y + 19, ">", F15B, BLUE, AL_R); continue; }  // opens the Wi-Fi page
     g.fillRoundRect(b.x + b.w - 72, b.y + 2, 32, 24, 6, CHIP);
     g.textMid(b.x + b.w - 56, b.y + 14, "-", F18B, TEXT, AL_C);
@@ -1171,7 +1173,8 @@ static void adjustWheel(Settings &c, int i, int d) {
 }
 static const Btn IB_CHECK = {10, 280, 225, 34}, IB_INSTALL = {245, 280, 225, 34};
 static void infoLine(Gfx &g, int &y, const char *k, const char *v, uint32_t c = TEXT) {
-  g.text(14, y, k, F11, MUTED); g.text(130, y, v, g.textWidth(T(v), F13B) > 344 ? F11 : F13B, c); y += 21;
+  g.text(14, y, k, F11, MUTED); int fo = g.textWidth(T(v), F13B) > 344 ? F11 : F13B;
+  g.textFit(130, y, v, fo, c, 344); y += 21;
 }
 static void updateLine(Gfx &g, const UiState &s) {
   char t[256];
@@ -1181,7 +1184,7 @@ static void updateLine(Gfx &g, const UiState &s) {
   else if (s.updMsg[0]) snprintf(t, sizeof t, "%s", s.updMsg);
   else snprintf(t, sizeof t, "%s", s.netConnected ? T("Not checked yet") : T("Join a Wi-Fi network (web page > SETUP)"));
   g.text(14, 262, "Update", F11, MUTED);
-  g.text(130, 262, t, F13B, c);
+  g.textFit(130, 262, t, g.textWidth(t, F13B) > 344 ? F11 : F13B, c, 344);
   if (s.updState == 2) {
     g.fillRoundRect(130, 268, 336, 6, 3, TRACK);
     g.fillRoundRect(130, 268, 336 * s.updProgress / 100, 6, 3, YELLOW);
@@ -1582,7 +1585,7 @@ static void pairBody(Gfx &g, const UiState &s) {
     }
     uint32_t tc = v.st[i] == ST_WAIT ? MUTED2 : v.st[i] == ST_FAIL ? 0xFF8A80 : TEXT;
     g.text(228, iy - 3, v.title[i], F13B, tc);
-    g.text(228, iy + 15, v.sub[i], F10, act ? YELLOW : v.st[i] == ST_FAIL ? 0xFF8A80 : MUTED);
+    g.textFit(228, iy + 15, v.sub[i], F10, act ? YELLOW : v.st[i] == ST_FAIL ? 0xFF8A80 : MUTED, 244);
   }
 }
 static void pairButtons(Gfx &g, const UiState &s) {

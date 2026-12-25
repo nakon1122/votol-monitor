@@ -7,8 +7,11 @@
 //   /drag2.csv             every drag run (201 / 402 / 1000 m; also runs stopped early)
 //   /drag.csv              402 m runs of v1.7.x and older (kept, read when drag2 is empty)
 // Rows are buffered in RAM and written every 2 s from the main loop, so the
-// controller link never waits for the flash. When space runs low the oldest
-// trip files are deleted first.
+// controller link never waits for the flash.
+// Space (v2.0.0): results, trips, faults and backups always come before the raw logs. On the board's own
+// flash the open trip's logs roll over (<name>.csv -> <name>_old.csv), older trips' logs go first when space
+// is short, and when there is still not enough the raw logs pause. Before, a CYD without a card was full
+// after 2-3 minutes of riding and later drag results were lost.
 #include <Arduino.h>
 #include <FS.h>
 #include <LittleFS.h>
@@ -64,27 +67,96 @@ uint32_t freeKB() {
   return onSd ? (SDC.totalBytes() - SDC.usedBytes()) / 1024 : (LittleFS.totalBytes() - LittleFS.usedBytes()) / 1024;
 }
 
-static void append(const char *path, const String &s, const char *headerIfNew) {
-  bool isNew = !F->exists(path);
+static int failN = 0;
+static bool smallFs() { return !onSd && LittleFS.totalBytes() < 1024 * 1024; }   // CYD: 192 KB
+static size_t sizeOf(const char *path) {
+  if (!F->exists(path)) return 0;
+  File f = F->open(path, FILE_READ);
+  if (!f) return 0;
+  size_t n = f.size();
+  f.close();
+  return n;
+}
+// The microSD card was pulled out or died: go on with the board's own flash.
+static void cardLost() {
+  if (!onSd || ++failN < 3) return;
+  failN = 0;
+  LittleFS.begin(true);
+  F = &LittleFS; onSd = false;
+  if (!F->exists("/log")) F->mkdir("/log");
+  if (!F->exists("/bk")) F->mkdir("/bk");
+}
+static bool append(const char *path, const String &s, const char *headerIfNew) {
+  size_t before = sizeOf(path);
   File f = F->open(path, FILE_APPEND);
-  if (!f) return;
-  if (isNew && headerIfNew) f.print(headerIfNew);
+  if (!f) { cardLost(); return false; }
+  size_t want = s.length();
+  if (!before && headerIfNew) { want += strlen(headerIfNew); f.print(headerIfNew); }
   f.print(s);
   f.close();
+  bool good = sizeOf(path) >= before + want;
+  if (good) failN = 0; else cardLost();
+  return good;
 }
-// Delete the oldest trip file while free space is short.
-static void makeRoom() {
-  uint32_t need = onSd ? 10240 : 48;
-  for (int guard = 0; guard < 20 && freeKB() < need; guard++) {
+// "/log/T0042_sec.csv" -> "/log/T0042_sec_old.csv"
+static String oldName(const char *p) { String o(p); o = o.substring(0, o.length() - 4) + "_old.csv"; return o; }
+// Free space for the next write: older trips' logs first, then the rolled part of the open trip.
+static bool makeRoom(uint32_t need) {
+  if (freeKB() >= need) return true;
+  char cur[12];
+  snprintf(cur, sizeof cur, "T%04u_", trip);
+  for (int guard = 0; guard < 40 && freeKB() < need; guard++) {
     File d = F->open("/log");
     String oldest;
-    for (File e = d.openNextFile(); e; e = d.openNextFile()) {
-      String n = String("/log/") + e.name();
-      if (n.indexOf(pathDetail + 5) < 0 && n.indexOf(pathSec + 5) < 0 && (oldest == "" || n < oldest)) oldest = n;
+    if (d) {
+      for (File e = d.openNextFile(); e; e = d.openNextFile()) {
+        String n = String("/log/") + e.name();
+        e.close();
+        if ((!trip || n.indexOf(cur) < 0) && (oldest == "" || n < oldest)) oldest = n;
+      }
+      d.close();
     }
     if (oldest == "") break;
     F->remove(oldest);
   }
+  if (freeKB() < need && trip) { F->remove(oldName(pathDetail)); }
+  if (freeKB() < need && trip) { F->remove(oldName(pathSec)); }
+  return freeKB() >= need;
+}
+static uint32_t roomLogs() { return onSd ? 10240 : smallFs() ? 32 : 256; }   // KB kept free of raw logs
+// A row that must not get lost (drag result, trip, backup): make room and try again when it did not fit.
+static bool appendSure(const char *path, const String &s, const char *headerIfNew) {
+  if (freeKB() < 12) makeRoom(12);
+  size_t before = sizeOf(path);
+  if (append(path, s, headerIfNew)) return true;
+  makeRoom(24);
+  if (freeKB() < 24 && trip) { F->remove(pathDetail); F->remove(pathSec); }   // last resort: the raw logs of this trip
+  if (sizeOf(path) > before) return true;
+  return append(path, s, headerIfNew);
+}
+// Raw logs of the open trip roll over on the internal flash.
+static void roll(const char *path, size_t cap) {
+  if (onSd || sizeOf(path) < cap) return;
+  String o = oldName(path);
+  F->remove(o);
+  F->rename(path, o);
+}
+// Keep the newer half of a CSV that grew past cap (whole lines, header first).
+static void trimFile(const char *path, size_t cap, const char *header) {
+  size_t sz = sizeOf(path);
+  if (sz <= cap) return;
+  String tmp = String(path) + ".tmp";
+  File in = F->open(path, FILE_READ), out = F->open(tmp, FILE_WRITE);
+  if (!in || !out) { if (in) in.close(); if (out) out.close(); F->remove(tmp); return; }
+  in.seek(sz - cap / 2);
+  in.readStringUntil('\n');               // the cut line
+  size_t n = out.print(header), want = strlen(header);
+  uint8_t b[256];
+  while (in.available()) { size_t k = in.read(b, sizeof b); if (!k || k > sizeof b) break; n += out.write(b, k); want += k; }
+  in.close(); out.close();
+  if (n != want || sizeOf(tmp.c_str()) != want) { F->remove(tmp); return; }
+  F->remove(path);
+  F->rename(tmp, path);
 }
 
 static const char *H_DETAIL = "time,km_h,rpm,amp,volt,watt,ctrl_c,motor_c,gear,status,fault_hex,fault,dist_m\n";
@@ -135,16 +207,24 @@ void flush() {
   bufDetail = ""; bufSec = ""; bufFault = "";
   xSemaphoreGive(mux);
   if (!d.length() && !s.length() && !f.length()) return;
-  makeRoom();
-  if (trip && d.length()) append(pathDetail, d, H_DETAIL);
-  if (trip && s.length()) append(pathSec, s, H_SEC);
-  if (f.length()) append("/faults.csv", f, H_FAULT);
+  bool sm = smallFs();
+  if (f.length()) {
+    trimFile("/faults.csv", sm ? 16000 : 200000, H_FAULT);
+    makeRoom(12);
+    append("/faults.csv", f, H_FAULT);
+  }
+  if (!trip || (!d.length() && !s.length())) return;
+  roll(pathDetail, sm ? 14000 : 600000);
+  roll(pathSec, sm ? 10000 : 200000);
+  if (!makeRoom(roomLogs())) return;       // no room: the raw logs pause, results still fit
+  if (s.length()) append(pathSec, s, H_SEC);
+  if (d.length()) append(pathDetail, d, H_DETAIL);
 }
 void tripRow(const TripRow &t) {
   char l[200];
   snprintf(l, sizeof l, "%u,%s,%.2f,%.1f,%.1f,%.1f,%.0f,%.1f,%u\n", t.id, t.when, t.km, t.maxKmh, t.avgKmh, t.maxA, t.wh,
            t.whKm, (unsigned)t.secs);
-  append("/trips.csv", l, "trip,start,km,max_km_h,avg_km_h,max_amp,wh,wh_per_km,seconds\n");
+  appendSure("/trips.csv", l, "trip,start,km,max_km_h,avg_km_h,max_amp,wh,wh_per_km,seconds\n");
 }
 static const int DRAG_M[6] = {0, 0, 0, 201, 402, 1000};
 void dragRow(const DragRow &r) {
@@ -155,7 +235,7 @@ void dragRow(const DragRow &r) {
   for (int i = 0; i < 5; i++) k += snprintf(l + k, sizeof l - k, r.t[i] > 0 ? ",%.3f" : ",", r.t[i]);
   for (int i = 0; i < 5; i++) k += snprintf(l + k, sizeof l - k, r.trap[i] > 0 ? ",%.1f" : ",", r.trap[i]);
   snprintf(l + k, sizeof l - k, ",%.0f,%lu\n", r.peakA, (unsigned long)r.rid);
-  append("/drag2.csv", l, "time,distance_m,result,t_60ft,t_100m,t_201m,t_402m,t_1000m,trap_60ft,trap_100m,trap_201m,trap_402m,trap_1000m,peak_amp,run_id\n");
+  appendSure("/drag2.csv", l, "time,distance_m,result,t_60ft,t_100m,t_201m,t_402m,t_1000m,trap_60ft,trap_100m,trap_201m,trap_402m,trap_1000m,peak_amp,run_id\n");
 }
 
 // ---- drag run traces
@@ -178,10 +258,13 @@ void traceSave(uint32_t runId) {
   F->mkdir("/tr");
   char p[32];
   snprintf(p, sizeof p, "/tr/%lu.bin", (unsigned long)runId);
+  const size_t bytes = sizeof(TraceSample) * trN;
+  makeRoom(bytes / 1024 + 16);
   File f = F->open(p, FILE_WRITE);
   if (!f) return;
-  f.write((const uint8_t *)tr, sizeof(TraceSample) * trN);
+  f.write((const uint8_t *)tr, bytes);
   f.close();
+  if (sizeOf(p) != bytes) { F->remove(p); return; }   // did not fit: no half graph
   // keep the newest traces only: internal flash 4 runs, microSD / big flash 30 runs
   int keep = onSd ? 30 :
 #if !defined(VOTOL_HEADLESS) && !defined(VOTOL_S340) && !defined(VOTOL_P4C5)
@@ -262,6 +345,40 @@ static int tail(const char *path, String *out, int max, size_t win = 6000) {
   }
   return n;
 }
+// Lines of a file from the end to the start, read in 1 KB pieces; fn returns false to stop.
+template <typename Fn> static void eachBack(const char *path, size_t maxBytes, Fn fn) {
+  if (!F->exists(path)) return;
+  File f = F->open(path, FILE_READ);
+  if (!f) return;
+  size_t pos = f.size(), done = 0;
+  String rest;                               // start of the line cut by the piece border
+  char b[1025];
+  while (pos > 0 && done < maxBytes) {
+    size_t k = pos < 1024 ? pos : 1024;
+    pos -= k;
+    f.seek(pos);
+    k = f.read((uint8_t *)b, k);
+    if (!k || k > 1024) break;
+    b[k] = 0;
+    done += k;
+    int end = (int)k;
+    for (int i = (int)k - 1; i >= 0; i--) {
+      if (b[i] != '\n') continue;
+      String ln = String(b + i + 1).substring(0, end - i - 1) + rest;
+      rest = "";
+      end = i;
+      b[i] = 0;
+      ln.trim();
+      if (ln.length() && !fn(ln)) { f.close(); return; }
+    }
+    b[end] = 0;
+    rest = String(b) + rest;
+    if (rest.length() > 600) rest = "";      // damaged file
+  }
+  f.close();
+  rest.trim();
+  if (pos == 0 && rest.length()) fn(rest);
+}
 static int fields(const String &s, String *f, int max) {
   int n = 0, st = 0;
   while (n < max) {
@@ -308,21 +425,19 @@ String tripsJson(int max) {
 }
 String faultsJson(int max) {
   if (max > 60) max = 60;
-  String *l = new String[max * 3], f[11];
-  int n = tail("/faults.csv", l, max * 3, 20000), k = 0;
-  String o = "[";
-  for (int i = 0; i < n && k < max; i++) {
-    fields(l[i], f, 11);
-    if (f[2] == "PRE") continue;
+  int k = 0;
+  String o = "[", f[11];
+  eachBack("/faults.csv", 65536, [&](const String &l) {
+    if (l.startsWith("time,") || l.indexOf(",PRE,") > 0) return true;
+    fields(l, f, 11);
     char nm[80], b[320];
     votol::faultText(strtoul(f[3].c_str(), nullptr, 16), nm, sizeof nm);
     snprintf(b, sizeof b, "%s{\"t\":%s,\"e\":%s,\"trip\":%ld,\"name\":%s,\"kmh\":%.0f,\"amp\":%.0f,\"volt\":%.1f}", k ? "," : "",
              jsonStr(f[0]).c_str(), jsonStr(f[2]).c_str(), f[1].toInt(), jsonStr(nm).c_str(), f[5].toFloat(), f[7].toFloat(),
              f[8].toFloat());
     o += b;
-    k++;
-  }
-  delete[] l;
+    return ++k < max;
+  });
   return o + "]";
 }
 // Copy a CSV line by line to a temp file, leaving out the lines drop() picks; then swap.
@@ -359,6 +474,8 @@ static void removeTripFiles(uint16_t id) {
   char a[32];
   snprintf(a, sizeof a, "/log/T%04u_detail.csv", id); F->remove(a);
   snprintf(a, sizeof a, "/log/T%04u_sec.csv", id); F->remove(a);
+  snprintf(a, sizeof a, "/log/T%04u_detail_old.csv", id); F->remove(a);
+  snprintf(a, sizeof a, "/log/T%04u_sec_old.csv", id); F->remove(a);
 }
 bool delTrip(uint16_t id, uint16_t openId) {
   String key = String(id) + ",";
@@ -431,11 +548,11 @@ int loadDrag(DragRow *rows, int max) {
   return n;
 }
 int loadFaults(FaultRow *rows, int max) {
-  String l[24], f[11];
-  int n = tail("/faults.csv", l, 24), k = 0;
-  for (int i = 0; i < n && k < max; i++) {
-    fields(l[i], f, 11);
-    if (f[2] == "PRE") continue;
+  int k = 0;
+  String f[11];
+  eachBack("/faults.csv", 65536, [&](const String &l) {
+    if (l.startsWith("time,") || l.indexOf(",PRE,") > 0) return true;
+    fields(l, f, 11);
     FaultRow &r = rows[k++];
     String t = f[0];
     int sp = t.indexOf(' ');
@@ -443,7 +560,8 @@ int loadFaults(FaultRow *rows, int max) {
     r.set = f[2] == "SET";
     r.code = strtoul(f[3].c_str(), nullptr, 16);
     r.kmh = f[5].toFloat(); r.rpm = f[6].toInt(); r.amp = f[7].toFloat(); r.volt = f[8].toFloat();
-  }
+    return k < max;
+  });
   return k;
 }
 
@@ -463,13 +581,15 @@ int saveBackup(const uint8_t *img, uint32_t sum, const char *when, int lastId) {
   int id = lastId + 1;
   char p[24];
   snprintf(p, sizeof p, "/bk/%03d.bin", id);
+  if (freeKB() < 16) makeRoom(16);
   File f = F->open(p, FILE_WRITE);
   if (!f) return lastId;
   f.write(img, votol::PARAM_BYTES);
   f.close();
+  if (sizeOf(p) != votol::PARAM_BYTES) { F->remove(p); return lastId; }
   char l[64];
   snprintf(l, sizeof l, "%d,%s,%05X\n", id, when, (unsigned)sum);
-  append("/bk/index.csv", l, "id,time,check\n");
+  appendSure("/bk/index.csv", l, "id,time,check\n");
   return id;
 }
 bool loadBackup(int id, uint8_t *img) {
