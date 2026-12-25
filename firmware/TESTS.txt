@@ -1,0 +1,87 @@
+proto_test: all passed
+normal controller                              Written and verified OK                          sets 1 gap 125 ms ok
+controller keeps its own bytes                 Written and verified OK                          sets 1 gap 125 ms ok
+first set missed, second accepted              Written and verified OK                          sets 2 gap 125 ms ok
+saved but never acknowledged                   Written and verified OK                          sets 3 gap 125 ms ok
+current limited to 300 A by the controller     Read-back differs: not all values accepted       sets 1 gap 125 ms ok
+write refused                                  Controller did not accept the write              sets 3 gap 125 ms ok
+cable out during the write                     No answer from controller                        sets 0 gap 99999 ms ok
+write_test: all passed
+both pages served after 12035 ms, spare connection later: lost
+both pages served after 10 ms, spare connection later: ok
+pool_test: all passed
+drag worst split error: 0.0002 s
+GPS 25 Hz worst split error (with speed noise): 0.0208 s
+wheel spin 402 m error: raw 0.179 s, max-traction limited 0.012 s
+field case 1: 402 m 12.334 s (clean 12.334), 60 ft 1.967 s (clean 1.967), trap 167.7
+field case 2: 402 m 12.334 s (clean 12.334), 60 ft 1.967 s (clean 1.967), trap 167.7
+field case 3: 402 m 12.334 s (clean 12.334), 60 ft 1.967 s (clean 1.967), trap 167.7
+field case 4: 402 m 12.334 s (clean 12.334), 60 ft 1.967 s (clean 1.967), trap 167.7
+field case 5: 402 m 12.334 s (clean 12.334), 60 ft 1.967 s (clean 1.967), trap 167.7
+hybrid 402 m: 8.488 s (true 8.492)
+ride_test: all passed
+== VOTOL TX/RX auto swap ==
+wired as in the guide, first boot                                data after  0.97 s  saved=normal   wire fight 0.00 s  GPS setup sent 1
+wires swapped, first boot                                        data after  3.23 s  saved=swapped  wire fight 1.43 s  GPS setup sent 1
+wires swapped, later boots (remembered)                          data after  0.07 s  saved=swapped  wire fight 0.00 s  GPS setup sent 0
+wired as in the guide, but board remembered swapped (re-wired)   data after  3.23 s  saved=normal   wire fight 0.73 s  GPS setup sent 0
+wires swapped, controller switched on after 20 s                 data after  2.12 s  saved=swapped  wire fight 0.46 s  GPS setup sent 1
+wired as in the guide, controller switched on after 20 s         data after  0.17 s  saved=normal   wire fight 0.00 s  GPS setup sent 1
+
+== GPS (MAX-M10S) update rate ==
+wired as in the guide: first data 0.3 s, u-blox NAV-PVT, 10.0 updates/s, gaps 0.0 s
+VOTOL wires swapped:   first data 3.0 s, NMEA, 1.0 updates/s, gaps 0.0 s
+(old firmware, swapped: 0.60 updates/s, gaps 42.0 s in 90 s)
+GPS setup sent in one hour: no GPS 4 times, while riding 0, NMEA-only GPS plugged in later 4 more
+
+ALL PASSED
+JK ok: Written and verified OK
+JK refused: OVP recovery: BMS kept the old value
+JBD ok: 22 registers
+bms_test PASS
+test/logger_test.cpp: In function ‘TripRow trip(uint16_t, float)’:
+test/logger_test.cpp:12:116: warning: ‘snprintf’ output may be truncated before the last format character [-Wformat-truncation=]
+   12 | static TripRow trip(uint16_t id, float km) { TripRow t{}; t.id = id; snprintf(t.when, sizeof t.when, "0%u Dec 10:00", id); t.km = km; t.maxKmh = 80; t.avgKmh = 40; t.maxA = 150; t.wh = km * 45; t.whKm = 45; t.secs = 600; return t; }
+      |                                                                                                                    ^
+test/logger_test.cpp:12:78: note: ‘snprintf’ output between 13 and 17 bytes into a destination of size 16
+   12 | static TripRow trip(uint16_t id, float km) { TripRow t{}; t.id = id; snprintf(t.when, sizeof t.when, "0%u Dec 10:00", id); t.km = km; t.maxKmh = 80; t.avgKmh = 40; t.maxA = 150; t.wh = km * 45; t.whKm = 45; t.secs = 600; return t; }
+      |                                                                      ~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+trips: [{"id":5,"when":"05 Dec 10:00","km":7.50,"max":80.0,"avg":40.0,"maxA":150,"wh":338,"whkm":45.0,"secs":600},{"id":4,"when":"04 Dec 10:00","km":0.00,"max":80.0,"avg":40.0,"maxA":150,"wh":0,"whkm":45.0,"secs":600},{"id":3,"when":"03 Dec 10:00","km":4.50,"max":80.0,"avg":40.0,"maxA":150,"wh":202,"whkm":45.0,"secs":600},{"id":2,"when":"02 Dec 10:00","km":3.00,"max":80.0,"avg":40.0,"maxA":150,"wh":135,"whkm":45.0,"secs":600},{"id":1,"when":"01 Dec 10:00","km":1.50,"max":80.0,"avg":40.0,"maxA":150,"wh":68,"whkm":45.0,"secs":600}]
+faults: [{"t":"2026-12-01 10:05:01","e":"SET","trip":5,"name":"Overcurrent","kmh":30,"amp":0,"volt":0.0},{"t":"2026-12-01 10:01:09","e":"CLEAR","trip":5,"name":"Overcurrent","kmh":30,"amp":0,"volt":0.0},{"t":"2026-12-01 10:01:02","e":"SET","trip":5,"name":"Overcurrent","kmh":30,"amp":0,"volt":0.0}]
+faults.csv after delete:
+time,trip,event,fault_hex,fault,km_h,rpm,amp,volt,ctrl_c,motor_c
+2026-12-01 10:01:09,5,CLEAR,00000002,Overcurrent,30.0,0,0.0,0.0,0,0
+2026-12-01 10:05:00,5,PRE,00000002,Overcurrent,30.0,0,0.0,0.0,0,0
+2026-12-01 10:05:01,5,SET,00000002,Overcurrent,30.0,0,0.0,0.0,0,0
+logger_test: all passed
+canlog_test: all passed
+volt 29.5 amp 0.1 faults 00000084 rpm 0 ctrl 24 ext 190 gear 01 status 7
+recording: 52 sets, 93.0 V before the requests, 0.0 V after, throttle up to 100 %, rpm up to 73
+CAN parameters: over 86.0 under 55.0 soft 57.0 bus 120 A low 80 mid 75 high 100 poles 16
+wrong calibration: 1 requests, then stopped
+canvotol_test: all passed
+normal                                         live  359 (first   290 ms, 0 V: 0)  reads 1  requests with wrong calibration 0  params ok/no 1/0
+pages back to back                             live  359 (first   260 ms, 0 V: 0)  reads 1  requests with wrong calibration 0  params ok/no 1/0
+page 3 lost once                               live  350 (first   580 ms, 0 V: 0)  reads 2  requests with wrong calibration 0  params ok/no 1/0
+page 1 lost once                               live  704 (first   782 ms, 0 V: 0)  reads 2  requests with wrong calibration 0  params ok/no 1/0
+controller switched on after 30 s              live  513 (first 31798 ms, 0 V: 0)  reads 1  requests with wrong calibration 0  params ok/no 1/1
+key off 20 s, other calibration after          live 1079 (first   290 ms, 0 V: 0)  reads 2  requests with wrong calibration 0  params ok/no 2/0
+TX/RX wires swapped                            live  302 (first  3441 ms, 0 V: 0)  reads 1  requests with wrong calibration 0  params ok/no 1/0
+user presses read                              live  355 (first   290 ms, 0 V: 0)  reads 2  requests with wrong calibration 0  params ok/no 2/0
+link_test: all passed
+normal                                         live 2341 (first    60 ms, 0 V: 0)  reads 1  requests with wrong calibration 0  params ok/no 1/0
+pages back to back                             live 2346 (first    30 ms, 0 V: 0)  reads 1  requests with wrong calibration 0  params ok/no 1/0
+page 3 lost once                               live 2285 (first   510 ms, 0 V: 0)  reads 2  requests with wrong calibration 0  params ok/no 1/0
+page 1 lost once                               live 2285 (first   555 ms, 0 V: 0)  reads 2  requests with wrong calibration 0  params ok/no 1/0
+controller switched on after 30 s              live 3501 (first 30195 ms, 0 V: 0)  reads 1  requests with wrong calibration 0  params ok/no 1/1
+key off 20 s, other calibration after          live 7032 (first    59 ms, 0 V: 0)  reads 2  requests with wrong calibration 0  params ok/no 2/0
+TX/RX wires swapped                            live 1989 (first  3071 ms, 0 V: 0)  reads 1  requests with wrong calibration 0  params ok/no 1/0
+user presses read                              live 2337 (first    59 ms, 0 V: 0)  reads 2  requests with wrong calibration 0  params ok/no 2/0
+link_test: all passed
+broadcasting controller, 250k (like the recording)   live  498 (first     1 ms, low V 0)  reads  1  fault requests  57 (wrong 0)  fault codes seen 472  params 1/0  listening
+1 Mbit/s                                             live  438 (first  3602 ms, low V 0)  reads  1  fault requests  50 (wrong 0)  fault codes seen 412  params 1/0  listening
+broadcasts but never answers                         live  997 (first     1 ms, low V 0)  reads 11  fault requests   0 (wrong 0)  fault codes seen 0  params 0/1  listening
+silent until asked                                   live  548 (first  6306 ms, low V 0)  reads  1  fault requests 548 (wrong 0)  fault codes seen 548  params 1/0  listening
+calibration at the end of page 7                     live  498 (first     1 ms, low V 0)  reads  1  fault requests  57 (wrong 0)  fault codes seen 472  params 1/0  listening
+user presses read                                    live  498 (first     1 ms, low V 0)  reads  2  fault requests  57 (wrong 0)  fault codes seen 472  params 2/0  listening
+canspy_test: all passed
