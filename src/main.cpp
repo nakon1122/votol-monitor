@@ -67,6 +67,7 @@ static void shortWhen(char *out, int n) {  // "03 Nov 18:42"
 
 // -------------------------------------------------------------- settings ----
 static const uint8_t CFG_VER = 5;
+static int tzAtBoot = 7;
 static void loadSettings() {
   Preferences p;
   p.begin("votol", true);
@@ -76,7 +77,6 @@ static void loadSettings() {
   if (cfg.cloudTune > 1) cfg.cloudTune = 0;     // field added in v1.8.4 (default OFF)
   tzAtBoot = cfg.tzHours;
 }
-static int tzAtBoot = 7;
 static uint32_t cfgDirtyAt = 0;
 static void saveSettings() {
   Preferences p;
