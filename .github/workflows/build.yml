@@ -90,6 +90,7 @@ jobs:
             0x0 $SC/bootloader.bin 0x8000 $SC/partitions.bin 0xe000 "$BOOT_APP0" 0x10000 $SC/firmware.bin
           cp $SC/firmware.bin out/VOTOL_S3CAN_APP_UPDATE.bin
           cp "$BOOT_APP0" out/BOOT_APP0.bin
+          python tools/check_mark.py out
           grep -E "RAM:|Flash:" out/build.log > out/SIZES.txt || true
           (cd out && sha256sum *.bin > SHA256SUMS.txt)
           # version.json: read by the boards for internet updates

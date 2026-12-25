@@ -46,6 +46,7 @@ jobs:
             0x2000 $B/bootloader.bin 0x8000 $B/partitions.bin 0xe000 "$BOOT_APP0" 0x10000 $B/firmware.bin
           cp $B/firmware.bin out/VOTOL_P4C5_RS485_APP_UPDATE.bin
           cp "$BOOT_APP0" out/BOOT_APP0.bin
+          python tools/check_mark.py out
           grep -E "RAM:|Flash:" out/build_p4.log > out/SIZES.txt || true
           (cd out && sha256sum *.bin > SHA256SUMS.txt)
       - name: Publish to firmware-p4 branch

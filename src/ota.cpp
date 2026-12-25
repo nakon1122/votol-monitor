@@ -24,6 +24,8 @@ namespace ota {
 static const char *HOST = "raw.githubusercontent.com";
 static const char *PATH = "/nakon1122/votol-monitor/firmware-build/firmware/";
 static Status st;
+extern const char FW_MARK[];
+const char FW_MARK[] = "VOTOLFW|" VOTOL_BOARD_KEY "|" VOTOL_FW "|";   // see fileCheck()
 static GuardFn guard = nullptr;
 static const char *board = "cyd35";
 static volatile int request = 0;  // 1 check, 2 install
@@ -220,6 +222,7 @@ void begin(const char *boardKey, GuardFn g) {
   board = boardKey;
   guard = g;
   upSince = millis();
+  Serial.println(FW_MARK);   // also keeps the mark in the file (the linker drops what nobody uses)
   xTaskCreatePinnedToCore(task, "ota", 10240, nullptr, 1, nullptr, 1);
 }
 void loop() {
@@ -244,8 +247,6 @@ void install() { request = 2; }
 const Status &status() { return st; }
 // ---- file from the web page: is it an update for this board and edition? ----
 // Every firmware since v2.0.0 carries "VOTOLFW|<board key>|<version>|".
-extern const char FW_MARK[] __attribute__((used));
-const char FW_MARK[] = "VOTOLFW|" VOTOL_BOARD_KEY "|" VOTOL_FW "|";
 static uint32_t upPos = 0; static char upTail[48]; static size_t upTailN = 0; static bool upMark = false;
 void fileBegin() { upPos = 0; upTailN = 0; upMark = false; }
 const char *fileCheck(const uint8_t *d, size_t n) {
@@ -253,6 +254,9 @@ const char *fileCheck(const uint8_t *d, size_t n) {
     uint32_t magic = 0;
     if (n >= 36) memcpy(&magic, d + 32, 4);
     if (n < 36 || d[0] != 0xE9 || magic != 0xABCD5432) return "This is not an update file: choose the file ending in _APP_UPDATE.bin";
+#ifdef CONFIG_IDF_FIRMWARE_CHIP_ID
+    if ((d[12] | d[13] << 8) != CONFIG_IDF_FIRMWARE_CHIP_ID) return "This file is for another board or edition";   // other chip (also files older than v2.0.0)
+#endif
   }
   upPos += n;
   if (upMark) return nullptr;

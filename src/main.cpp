@@ -1459,6 +1459,7 @@ void setup() {
   Serial1.setRxBufferSize(2048);
   Serial1.begin(GpsSched::BAUDS[0], SERIAL_8N1, GPS_RX_PIN, GPS_TX_PIN);
   web::begin(api, setClock);
+  S.busy = true;             // the first parameter read is on its way (before the CAN task can finish it)
 #ifdef VOTOL_WSCAN
   canspy::begin(onLive, onParams);
   web::addStream("/can.csv", "text/csv", "votol_can.csv", canspy::csv);
@@ -1480,7 +1481,6 @@ void setup() {
   bootLog("bms");
   blesetup::begin(!cloud::configured(), onBleSetup);  // Bluetooth on all the time (setting) / 3-minute window for a new module
   bootLog("ble setup");
-  S.busy = true;
 #ifdef VOTOL_WSCAN
   vlink::begin(onLive, onSerialParams, onWrite);
 #else
